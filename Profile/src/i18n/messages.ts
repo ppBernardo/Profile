@@ -12,6 +12,7 @@ type Dict = Record<string, string>;
 const pt: Dict = {
   'nav.sobre': 'sobre',
   'nav.commits': 'commits',
+  'nav.agora': 'agora',
   'nav.campanhas': 'campanhas',
   'nav.frota': 'frota',
   'nav.holocrons': 'holocrons',
@@ -156,6 +157,7 @@ const pt: Dict = {
 const en: Dict = {
   'nav.sobre': 'about',
   'nav.commits': 'commits',
+  'nav.agora': 'now',
   'nav.campanhas': 'campaigns',
   'nav.frota': 'fleet',
   'nav.holocrons': 'holocrons',
@@ -300,6 +302,7 @@ const en: Dict = {
 const es: Dict = {
   'nav.sobre': 'sobre mí',
   'nav.commits': 'commits',
+  'nav.agora': 'ahora',
   'nav.campanhas': 'campañas',
   'nav.frota': 'flota',
   'nav.holocrons': 'holocrones',

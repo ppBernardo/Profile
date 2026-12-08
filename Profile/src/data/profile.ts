@@ -76,13 +76,31 @@ export interface Experience {
 export const EXPERIENCES: Experience[] = [
   {
     year: '2026',
-    period: 'mai 2026 – atual',
+    period: 'nov 2026 – atual',
+    company: 'Ether Global Assets',
+    role: 'Desenvolvedor Front-end Pleno',
+    location: 'Remoto',
+    duration: 'em andamento',
+    type: 'Contrato',
+    current: true,
+    summary:
+      'Plataforma financeira global — conta digital, ativos digitais, pagamentos, cobrança internacional e cartão. Front-end web em Next.js e o app mobile nativo para Android e iOS.',
+    highlights: [
+      'Telas de operações financeiras (taxas, Pix, cripto, cartão e perfil) com APIs REST, autenticação e sessão, em português, inglês e espanhol.',
+      'App levado de site empacotado a experiência nativa com Capacitor: biometria e PIN, modo offline com service worker e push notifications.',
+      'Pagamento e cobrança por aproximação entre dois celulares via NFC/HCE, testado em aparelho real.',
+      'iOS: push nativo com Firebase Messaging, Face ID e Touch ID e pipeline de build para o TestFlight.',
+    ],
+    technologies: ['Next.js', 'React', 'TypeScript', 'Tailwind', 'Capacitor', 'PWA', 'Firebase FCM', 'NFC/HCE', 'next-intl', 'Vitest'],
+  },
+  {
+    year: '2026',
+    period: 'mai 2026 – nov 2026',
     company: 'Fiducial Consultoria e Serviços Financeiros',
     role: 'Desenvolvedor Full Stack',
     location: 'Belo Horizonte, MG',
-    duration: 'presencial',
-    type: 'Atual',
-    current: true,
+    duration: '7 meses',
+    type: 'Presencial',
     summary:
       'Omni, a plataforma omnichannel própria da empresa: atendimento, vendas e cobrança (WhatsApp, e-mail, SMS e voz) em um único sistema, em Node.js e Next.js, com cerca de 800 atendimentos por dia.',
     highlights: [

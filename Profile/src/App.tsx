@@ -13,6 +13,7 @@ import Navigation from './components/Navigation';
 import HeroSection from './components/HeroSection';
 import AboutSection from './components/AboutSection';
 import CommitsSection from './components/CommitsSection';
+import MissionSection from './components/MissionSection';
 import ExperienceSection from './components/ExperienceSection';
 import FleetSection from './components/FleetSection';
 import HolocronSection from './components/HolocronSection';
@@ -84,6 +85,7 @@ function Shell() {
               <HeroSection ready={ready} />
               <AboutSection />
               <CommitsSection />
+              <MissionSection />
               <ExperienceSection />
               <FleetSection />
               <HolocronSection />

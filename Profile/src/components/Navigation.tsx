@@ -6,7 +6,7 @@ import { useSide } from '../context/SideContext';
 import { useLang } from '../i18n/LangContext';
 import { PROFILE } from '../data/profile';
 
-export const NAV_IDS = ['sobre', 'commits', 'campanhas', 'frota', 'holocrons', 'contato'] as const;
+export const NAV_IDS = ['sobre', 'commits', 'agora', 'campanhas', 'frota', 'holocrons', 'contato'] as const;
 
 export function SaberIcon({ className = '' }: { className?: string }) {
   return (

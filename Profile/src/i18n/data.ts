@@ -68,11 +68,26 @@ type ExperienceText = Pick<Experience, 'period' | 'role' | 'location' | 'duratio
 const EXPERIENCES_I18N: Record<Exclude<Lang, 'pt'>, ExperienceText[]> = {
   en: [
     {
-      period: 'May 2026 – present',
+      period: 'Nov 2026 – present',
+      role: 'Mid-level Front-end Developer',
+      location: 'Remote',
+      duration: 'ongoing',
+      type: 'Contract',
+      summary:
+        'Global financial platform — digital account, digital assets, international payments, billing and card. Web front end in Next.js and the native mobile app for Android and iOS.',
+      highlights: [
+        'Financial operation screens (fees, Pix, crypto, card and profile) with REST APIs, authentication and session, in Portuguese, English and Spanish.',
+        'App taken from a wrapped website to a native experience with Capacitor: biometrics and PIN, offline mode with a service worker and push notifications.',
+        'Tap-to-pay and billing between two phones via NFC/HCE, tested on a real device.',
+        'iOS: native push with Firebase Messaging, Face ID and Touch ID and a build pipeline for TestFlight.',
+      ],
+    },
+    {
+      period: 'May 2026 – Nov 2026',
       role: 'Full Stack Developer',
       location: 'Belo Horizonte, MG',
-      duration: 'on-site',
-      type: 'Current',
+      duration: '7 months',
+      type: 'On-site',
       summary:
         "Omni, the company's own omnichannel platform: support, sales and collections (WhatsApp, e-mail, SMS and voice) in a single system, in Node.js and Next.js, handling about 800 conversations a day.",
       highlights: [
@@ -140,11 +155,26 @@ const EXPERIENCES_I18N: Record<Exclude<Lang, 'pt'>, ExperienceText[]> = {
   ],
   es: [
     {
-      period: 'may 2026 – actual',
+      period: 'nov 2026 – actual',
+      role: 'Desarrollador Front-end Semi Senior',
+      location: 'Remoto',
+      duration: 'en curso',
+      type: 'Contrato',
+      summary:
+        'Plataforma financiera global — cuenta digital, activos digitales, pagos, cobros internacionales y tarjeta. Front-end web en Next.js y la app móvil nativa para Android e iOS.',
+      highlights: [
+        'Pantallas de operaciones financieras (tasas, Pix, cripto, tarjeta y perfil) con APIs REST, autenticación y sesión, en portugués, inglés y español.',
+        'App llevada de sitio empaquetado a experiencia nativa con Capacitor: biometría y PIN, modo offline con service worker y notificaciones push.',
+        'Pago y cobro por proximidad entre dos celulares vía NFC/HCE, probado en un dispositivo real.',
+        'iOS: push nativo con Firebase Messaging, Face ID y Touch ID y pipeline de build para TestFlight.',
+      ],
+    },
+    {
+      period: 'may 2026 – nov 2026',
       role: 'Desarrollador Full Stack',
       location: 'Belo Horizonte, MG',
-      duration: 'presencial',
-      type: 'Actual',
+      duration: '7 meses',
+      type: 'Presencial',
       summary:
         'Omni, la plataforma omnicanal propia de la empresa: atención, ventas y cobranza (WhatsApp, e-mail, SMS y voz) en un único sistema, en Node.js y Next.js, con cerca de 800 atenciones al día.',
       highlights: [
