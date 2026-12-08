@@ -246,6 +246,12 @@ type ProjectText = Pick<Project, 'headline' | 'description' | 'kind'>;
 
 const PROJECTS_I18N: Record<Exclude<Lang, 'pt'>, Record<string, ProjectText>> = {
   en: {
+    velora: {
+      headline: 'Support and campaigns on the official WhatsApp Business API.',
+      description:
+        'A platform for the team to support, sell and leave no conversation behind: a single official number for the whole company, queues by department, campaigns with delivery, read and reply tracking, chatbot, AI copilot and reports.',
+      kind: 'main project · IZCode product',
+    },
     pawvelleco: {
       headline: 'Online pet store for the US market.',
       description: 'Headless storefront in Next.js integrated with the Wix API: catalog, cart and checkout served by a custom layer, with content managed in Wix.',
@@ -273,6 +279,12 @@ const PROJECTS_I18N: Record<Exclude<Lang, 'pt'>, Record<string, ProjectText>> = 
     },
   },
   es: {
+    velora: {
+      headline: 'Atención y campañas en la API oficial de WhatsApp Business.',
+      description:
+        'Plataforma para que el equipo atienda, venda y no deje ninguna conversación atrás: un único número oficial para toda la empresa, colas por departamento, campañas con entrega, lectura y respuesta medidas, chatbot, copiloto de IA e informes.',
+      kind: 'proyecto principal · producto IZCode',
+    },
     pawvelleco: {
       headline: 'Tienda online de productos para mascotas para el mercado estadounidense.',
       description: 'Storefront headless en Next.js integrado con la API de Wix: catálogo, carrito y checkout servidos por una capa propia, con el contenido gestionado en Wix.',

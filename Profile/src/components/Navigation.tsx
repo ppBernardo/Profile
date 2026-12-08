@@ -81,6 +81,7 @@ export default function Navigation() {
               <button
                 key={id}
                 type="button"
+                data-nav={id}
                 onClick={() => go(id)}
                 className="group relative font-mono text-[11px] uppercase tracking-[0.22em] text-sith-muted transition-colors hover:text-sith-ink"
               >

@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Lock, X } from 'lucide-react';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ArrowUpRight, Check, Lock, Plus } from 'lucide-react';
 import Holocron from './Holocron';
 import InventoryModal from './InventoryModal';
-import Mascot, { type Pose } from './Mascot';
 import { useSkin } from '../context/SkinContext';
 import { useSide } from '../context/SideContext';
-import { useWhipIn } from '../hooks/useWhipIn';
 import { useLang } from '../i18n/LangContext';
 import { CRYSTALS_PER_PROJECT } from '../data/profile';
 import { prefersReducedMotion } from '../lib/scroll';
+
+gsap.registerPlugin(ScrollTrigger);
 
 /** Cristal kyber: vermelho sangrado (Sith) ou azul (Jedi). */
 const CRYSTAL = {
@@ -18,88 +19,91 @@ const CRYSTAL = {
 };
 type Hue = keyof typeof CRYSTAL;
 
-function CrystalIcon({ size = 14, hue }: { size?: number; hue: Hue }) {
+function crystalSvg(hue: Hue, size: number) {
   const c = CRYSTAL[hue];
+  return `<svg width="${size}" height="${size}" viewBox="0 0 16 16" style="filter:drop-shadow(0 0 5px ${c.main})"><polygon points="8,0 16,8 8,16 0,8" fill="${c.main}"/><polygon points="8,2 13,8 8,8" fill="${c.light}"/><polygon points="8,8 8,14 3,8" fill="${c.dark}"/></svg>`;
+}
+
+function CrystalIcon({ size = 14, hue }: { size?: number; hue: Hue }) {
+  return <span aria-hidden className="inline-flex" dangerouslySetInnerHTML={{ __html: crystalSvg(hue, size) }} />;
+}
+
+/** Cantoneiras de mira nos quatro cantos do holograma. */
+function Brackets() {
+  const c = 'absolute h-5 w-5 border-sith-crimson';
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden style={{ filter: `drop-shadow(0 0 4px ${c.main})` }}>
-      <polygon points="8,0 16,8 8,16 0,8" fill={c.main} />
-      <polygon points="8,2 13,8 8,8" fill={c.light} />
-      <polygon points="8,8 8,14 3,8" fill={c.dark} />
-    </svg>
+    <span aria-hidden>
+      <span className={`${c} -left-1 -top-1 border-l-2 border-t-2`} />
+      <span className={`${c} -right-1 -top-1 border-r-2 border-t-2`} />
+      <span className={`${c} -bottom-1 -left-1 border-b-2 border-l-2`} />
+      <span className={`${c} -bottom-1 -right-1 border-b-2 border-r-2`} />
+    </span>
   );
 }
 
-const spawnSvg = (hue: Hue) => {
-  const c = CRYSTAL[hue];
-  return `<svg width="18" height="18" viewBox="0 0 16 16" style="filter:drop-shadow(0 0 5px ${c.main})"><polygon points="8,0 16,8 8,16 0,8" fill="${c.main}"/><polygon points="8,2 13,8 8,8" fill="${c.light}"/><polygon points="8,8 8,14 3,8" fill="${c.dark}"/></svg>`;
-};
-
+/**
+ * Holocrons (projetos). O projeto principal abre a seção numa transmissão holográfica:
+ * um holocron projeta o vídeo num painel que se ergue com o scroll. Abaixo, o arquivo com
+ * os demais projetos, cada um num holocron que abre ao toque. Abrir um holocron rende
+ * cristais, que voam até o contador e liberam patentes no inventário.
+ */
 export default function HolocronSection() {
   const { collected, collect, crystals, totalCrystals, isUnlocked, unlockables } = useSkin();
   const { config } = useSide();
-  const { t, projects } = useLang();
+  const { t, projects, lang } = useLang();
   const hue: Hue = config.id === 'rebel' ? 'azure' : 'crimson';
-  const wrapRef = useWhipIn<HTMLDivElement>();
-  const stageRef = useRef<HTMLDivElement>(null);
-  const activeRef = useRef<HTMLDivElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
+  const reduced = prefersReducedMotion();
+
+  const rootRef = useRef<HTMLElement>(null);
   const counterRef = useRef<HTMLDivElement>(null);
   const fxRef = useRef<HTMLDivElement>(null);
-
-  const [index, setIndex] = useState(0);
-  const [open, setOpen] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [inventory, setInventory] = useState(false);
-  const [pose, setPose] = useState<Pose>('idle');
   const [say, setSay] = useState<string | null>(null);
-  const busy = useRef(false);
   const unlockedBefore = useRef<Set<string>>(new Set(unlockables.filter((u) => isUnlocked(u.id)).map((u) => u.id)));
 
-  const project = projects[index];
-  const n = projects.length;
-
-  const sayFor = useCallback((text: string, ms = 2600) => {
-    setSay(text);
-    window.setTimeout(() => setSay((s) => (s === text ? null : s)), ms);
-  }, []);
+  const featured = projects.find((p) => p.featured) ?? projects[0];
+  const archive = projects.filter((p) => p.id !== featured.id);
 
   // Avisa quando uma patente nova ficou disponível.
   useEffect(() => {
     for (const u of unlockables) {
       if (isUnlocked(u.id) && !unlockedBefore.current.has(u.id)) {
         unlockedBefore.current.add(u.id);
-        if (u.threshold > 0) sayFor(t('holo.unlocked', { name: t(`skin.${u.id}`).toLowerCase() }), 3600);
+        if (u.threshold > 0) {
+          const text = t('holo.unlocked', { name: t(`skin.${u.id}`).toLowerCase() });
+          setSay(text);
+          window.setTimeout(() => setSay((s) => (s === text ? null : s)), 3800);
+        }
       }
     }
-  }, [crystals, isUnlocked, sayFor, unlockables, t]);
+  }, [crystals, isUnlocked, unlockables, t]);
 
+  /** Cristais saem do elemento e voam em arco até o contador. */
   const spawnCrystals = useCallback(
-    (projectId: string) => {
+    (projectId: string, from: HTMLElement | null) => {
       const fx = fxRef.current;
-      const from = activeRef.current;
       const to = counterRef.current;
-      if (!fx || !from || !to) {
+      if (!fx || !from || !to || collected.has(projectId)) {
         collect(projectId);
         return;
       }
       const fr = from.getBoundingClientRect();
       const tr = to.getBoundingClientRect();
       const sx = fr.left + fr.width / 2;
-      const sy = fr.top + fr.height * 0.42;
+      const sy = fr.top + fr.height / 2;
       const ex = tr.left + tr.width * 0.2;
       const ey = tr.top + tr.height / 2;
-      const reduced = prefersReducedMotion();
-
       let landed = 0;
       for (let i = 0; i < CRYSTALS_PER_PROJECT; i++) {
         const el = document.createElement('div');
         el.className = 'absolute';
         el.style.left = `${sx}px`;
         el.style.top = `${sy}px`;
-        el.innerHTML = `<div class="crystal-inner">${spawnSvg(hue)}</div>`;
+        el.innerHTML = `<div>${crystalSvg(hue, 18)}</div>`;
         fx.appendChild(el);
         const inner = el.firstElementChild as HTMLElement;
-        const spread = (i - 1) * 36;
-
         gsap
           .timeline({
             delay: reduced ? 0 : i * 0.13,
@@ -112,107 +116,135 @@ export default function HolocronSection() {
               }
             },
           })
-          .fromTo(
-            el,
-            { x: 0, y: 0, scale: 0.4, opacity: 0 },
-            { x: spread, y: -40, scale: 1, opacity: 1, duration: reduced ? 0.01 : 0.32, ease: 'back.out(2)' }
-          )
+          .fromTo(el, { x: 0, y: 0, scale: 0.4, opacity: 0 }, { x: (i - 1) * 36, y: -40, scale: 1, opacity: 1, duration: reduced ? 0.01 : 0.32, ease: 'back.out(2)' })
           .to(el, { x: ex - sx, y: ey - sy, duration: reduced ? 0.01 : 0.95, ease: 'power2.inOut' })
           .fromTo(inner, { y: 0 }, { y: -70, duration: 0.47, yoyo: true, repeat: 1, ease: 'power1.out' }, '<');
       }
     },
-    [collect, hue]
+    [collect, collected, hue, reduced]
   );
 
-  const openActive = useCallback(() => {
-    if (busy.current || open) return;
-    busy.current = true;
-    setPose('swing');
-    const reduced = prefersReducedMotion();
-    window.setTimeout(
-      () => {
-        setOpen(true);
-        setPose('idle');
-        if (!collected.has(project.id)) {
-          window.setTimeout(() => spawnCrystals(project.id), 350);
-          sayFor(t('holo.crystals'));
-        }
-        busy.current = false;
+  const toggle = (id: string, el: HTMLElement) => {
+    const opening = openId !== id;
+    setOpenId(opening ? id : null);
+    if (opening && !collected.has(id)) window.setTimeout(() => spawnCrystals(id, el.querySelector('[data-holo-icon]')), 350);
+  };
+
+  // O vídeo só toca enquanto o holograma está na tela.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting && !reduced) void v.play().catch(() => undefined);
+        else v.pause();
       },
-      reduced ? 0 : 320
+      { threshold: 0.35 }
     );
-  }, [open, project.id, collected, spawnCrystals, sayFor, t]);
+    io.observe(v);
+    return () => io.disconnect();
+  }, [reduced]);
 
-  const close = useCallback(() => setOpen(false), []);
+  useLayoutEffect(() => {
+    const root = rootRef.current!;
+    if (reduced) return;
+    const ctx = gsap.context(() => {
+      const q = gsap.utils.selector(root);
 
-  const go = useCallback(
-    (dir: 1 | -1) => {
-      setOpen(false);
-      setIndex((i) => (i + dir + n) % n);
-      setPose('jump');
-      window.setTimeout(() => setPose('idle'), 320);
-    },
-    [n]
-  );
+      gsap.from(q('[data-head]'), {
+        y: 28,
+        autoAlpha: 0,
+        duration: 0.8,
+        ease: 'power3.out',
+        stagger: 0.08,
+        scrollTrigger: { trigger: q('[data-head]')[0], start: 'top 85%', once: true },
+      });
 
-  // Cartão sobe quando o holocron abre.
-  useEffect(() => {
-    const card = cardRef.current;
-    if (!card) return;
-    if (open) {
-      gsap.fromTo(
-        card,
-        { opacity: 0, y: 36, scale: 0.96, filter: 'blur(8px)' },
-        { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 0.6, ease: 'power3.out', delay: 0.18 }
-      );
-    }
-  }, [open, index]);
+      // Nome do projeto principal atravessa o fundo em contorno.
+      gsap.fromTo(q('[data-ghost]'), { xPercent: 18 }, { xPercent: -18, ease: 'none', scrollTrigger: { trigger: q('[data-flag]')[0], start: 'top bottom', end: 'bottom top', scrub: 0.6 } });
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, close]);
+      // O painel holográfico se ergue: deitado e apagado → de pé e aceso, no ritmo do scroll.
+      gsap
+        .timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: q('[data-stage]')[0], start: 'top 92%', end: 'top 28%', scrub: 0.7 } })
+        .fromTo(q('[data-screen]'), { rotationX: 62, scale: 0.72, yPercent: 26, autoAlpha: 0.15 }, { rotationX: 0, scale: 1, yPercent: 0, autoAlpha: 1 }, 0)
+        .fromTo(q('[data-cone]'), { scaleY: 0, autoAlpha: 0 }, { scaleY: 1, autoAlpha: 1 }, 0)
+        .fromTo(q('[data-projector]'), { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4 }, 0);
+
+      // Texto do projeto principal sobe de dentro da máscara.
+      gsap
+        .timeline({ scrollTrigger: { trigger: q('[data-flag]')[0], start: 'top 68%', once: true } })
+        .from(q('[data-flag-title] > span'), { yPercent: 112, duration: 1.1, ease: 'expo.out' })
+        .from(q('[data-flag-in]'), { y: 26, autoAlpha: 0, duration: 0.7, ease: 'power3.out', stagger: 0.07 }, 0.25)
+        .from(q('[data-flag-chip]'), { y: 12, autoAlpha: 0, scale: 0.85, duration: 0.4, ease: 'back.out(2)', stagger: 0.04 }, 0.6);
+
+      // Arquivo: linhas entram em cascata e o fio de cada uma se desenha.
+      gsap.from(q('[data-row]'), {
+        x: -50,
+        autoAlpha: 0,
+        duration: 0.8,
+        ease: 'power3.out',
+        stagger: 0.09,
+        scrollTrigger: { trigger: q('[data-archive]')[0], start: 'top 82%', once: true },
+      });
+      gsap.from(q('[data-row-line]'), {
+        scaleX: 0,
+        transformOrigin: 'left',
+        duration: 1.1,
+        ease: 'power3.inOut',
+        stagger: 0.09,
+        scrollTrigger: { trigger: q('[data-archive]')[0], start: 'top 82%', once: true },
+      });
+
+      // Mouse: o holograma inclina de leve.
+      if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        const stage = q('[data-stage]')[0] as HTMLElement;
+        const tilt = q('[data-tilt]')[0];
+        const rx = gsap.quickTo(tilt, 'rotationX', { duration: 0.7, ease: 'power3' });
+        const ry = gsap.quickTo(tilt, 'rotationY', { duration: 0.7, ease: 'power3' });
+        const move = (e: PointerEvent) => {
+          const r = stage.getBoundingClientRect();
+          ry(((e.clientX - r.left) / r.width - 0.5) * 12);
+          rx(-((e.clientY - r.top) / r.height - 0.5) * 8);
+        };
+        const leave = () => {
+          rx(0);
+          ry(0);
+        };
+        stage.addEventListener('pointermove', move);
+        stage.addEventListener('pointerleave', leave);
+        return () => {
+          stage.removeEventListener('pointermove', move);
+          stage.removeEventListener('pointerleave', leave);
+        };
+      }
+    }, root);
+    return () => ctx.revert();
+  }, [lang, reduced]);
+
+  const featuredDone = collected.has(featured.id);
 
   return (
-    <section id="holocrons" className="relative overflow-hidden bg-sith-void py-28 sm:py-36">
+    <section ref={rootRef} id="holocrons" className="relative bg-sith-void py-28 sm:py-36">
       <div className="pointer-events-none absolute inset-x-0 top-0 hairline" />
 
-      {/* Colunas laterais */}
-      {[0, 1].map((side) => (
-        <div
-          key={side}
-          className={`pointer-events-none absolute bottom-0 top-0 hidden w-9 md:block ${side === 0 ? 'left-6 lg:left-12' : 'right-6 lg:right-12'}`}
-          style={{
-            background:
-              'repeating-linear-gradient(90deg, var(--raised) 0 5px, var(--void) 5px 7px, var(--surface) 7px 9px)',
-            boxShadow: 'inset 0 0 14px rgba(0,0,0,0.35)',
-          }}
-          aria-hidden
-        >
-          <div className="absolute -left-2 -right-2 top-14 h-3 bg-sith-raised" />
-          <div className="absolute -left-2 -right-2 bottom-0 h-3 bg-sith-raised" />
+      <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
+        {/* Cabeçalho */}
+        <div className="max-w-2xl">
+          <p data-head className="eyebrow">
+            {t('holo.eyebrow')}
+          </p>
+          <h2 data-head className="mt-4 font-display text-5xl font-light tracking-tight text-sith-ink sm:text-6xl lg:text-7xl">
+            {t('holo.title')}
+            <span className="text-sith-crimson">.</span>
+          </h2>
+          <p data-head className="mt-4 max-w-md text-sm text-sith-muted sm:text-base">
+            {t('holo.sub')}
+          </p>
         </div>
-      ))}
 
-      <div ref={wrapRef} className="relative mx-auto max-w-5xl px-5 sm:px-8">
-        <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:items-end sm:justify-between sm:text-left">
-          <div>
-            <p data-reveal className="eyebrow">
-              {t('holo.eyebrow')}
-            </p>
-            <h2 data-reveal className="mt-4 font-display text-5xl font-light tracking-tight text-sith-ink sm:text-6xl lg:text-7xl">
-              {t('holo.title')}<span className="text-sith-crimson">.</span>
-            </h2>
-            <p data-reveal className="mt-4 max-w-md text-sm text-sith-muted sm:text-base">
-              {t('holo.sub')}
-            </p>
-          </div>
-
-          <div data-reveal className="flex items-center gap-3">
+        {/* Contador de cristais: acompanha a seção inteira */}
+        <div className="pointer-events-none sticky top-20 z-30 mt-6 flex justify-end">
+          <div className="pointer-events-auto relative flex items-center gap-3">
             <div ref={counterRef} className="pixel-chip flex items-center gap-2">
               <CrystalIcon hue={hue} />
               <span>
@@ -222,132 +254,188 @@ export default function HolocronSection() {
             <button type="button" className="pixel-btn is-gold" onClick={() => setInventory(true)}>
               {t('holo.inventory')}
             </button>
+            {say && (
+              <p role="status" className="pixel-bubble absolute right-0 top-[calc(100%+12px)] !whitespace-normal text-right">
+                {say}
+              </p>
+            )}
           </div>
         </div>
 
-        {/* Palco dos holocrons */}
-        <div ref={stageRef} data-reveal className="relative mt-10 h-[560px] sm:mt-14 sm:h-[520px]">
-          {/* Luz do chão */}
-          <div
-            className="pointer-events-none absolute bottom-[14%] left-1/2 h-32 w-[70%] -translate-x-1/2"
-            style={{ background: 'radial-gradient(ellipse at center, rgb(var(--c-crimson) / 0.2), transparent 70%)' }}
-            aria-hidden
-          />
+        {/* ── Projeto principal: transmissão holográfica ───── */}
+        <div data-flag className="relative mt-10 sm:mt-14">
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[8%] overflow-hidden">
+            <p data-ghost className="text-stroke-crimson select-none whitespace-nowrap text-center font-display text-[34vw] font-light italic leading-none opacity-40 lg:text-[24vw]">
+              {featured.title}
+            </p>
+          </div>
 
-          {projects.map((p, i) => {
-            let off = (((i - index) % n) + n) % n;
-            if (off > n / 2) off -= n;
-            const isActive = off === 0;
-            const visible = Math.abs(off) <= 1;
-            return (
-              <div
-                key={p.id}
-                ref={isActive ? activeRef : undefined}
-                className="absolute left-1/2 top-[58%]"
-                style={{
-                  transform: `translate(calc(-50% + ${off * 30}vw), -50%) scale(${isActive ? 1 : 0.62})`,
-                  opacity: visible ? (isActive ? 1 : 0.5) : 0,
-                  transition: 'transform 0.65s cubic-bezier(0.22,1,0.36,1), opacity 0.5s ease',
-                  pointerEvents: visible ? 'auto' : 'none',
-                  zIndex: isActive ? 10 : 5,
-                }}
-              >
+          <div className="relative grid items-center gap-10 lg:grid-cols-[1fr_1.3fr] lg:gap-14">
+            <div>
+              <p data-flag-in className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.3em] text-sith-crimson">
+                <span className="blink-dot inline-block h-1.5 w-1.5 rounded-full bg-sith-crimson shadow-glow" />
+                {t('holo.featured')} · {t('holo.holocron', { n: featured.numeral })}
+              </p>
+              <h3 data-flag-title className="mt-4 overflow-hidden pb-[0.1em] font-display text-[22vw] font-light leading-[0.9] tracking-tight text-sith-ink sm:text-8xl lg:text-[8.5rem]">
+                <span className="block">
+                  {featured.title}
+                  <span className="text-sith-crimson text-glow-crimson">.</span>
+                </span>
+              </h3>
+              <p data-flag-in className="mt-5 font-display text-2xl font-light italic leading-tight text-sith-ink sm:text-3xl">
+                {featured.headline}
+              </p>
+              <p data-flag-in className="mt-4 max-w-lg text-sm leading-relaxed text-sith-muted sm:text-[15px]">
+                {featured.description}
+              </p>
+              <ul className="mt-5 flex flex-wrap gap-2">
+                {featured.stack.map((s) => (
+                  <li key={s} data-flag-chip className="border border-sith-line px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-sith-ink/80 transition-colors hover:border-sith-crimson hover:text-sith-crimson">
+                    {s}
+                  </li>
+                ))}
+              </ul>
+              <div data-flag-in className="mt-7 flex flex-wrap items-center gap-3">
+                <a href={featured.link} target="_blank" rel="noopener noreferrer" className="pixel-btn is-primary inline-flex items-center gap-1.5">
+                  {t('holo.open')} <ArrowUpRight size={15} />
+                </a>
                 <button
                   type="button"
-                  onClick={() => (isActive ? (open ? close() : openActive()) : go(off > 0 ? 1 : -1))}
-                  className="block"
-                  aria-label={isActive ? t('holo.openAria', { n: p.numeral, title: p.title }) : t('holo.goAria', { title: p.title })}
+                  disabled={featuredDone}
+                  onClick={(e) => spawnCrystals(featured.id, e.currentTarget)}
+                  className="pixel-btn inline-flex items-center gap-2 disabled:cursor-default disabled:opacity-60"
                 >
-                  <Holocron open={isActive && open} size={isActive ? 230 : 180} numeral={p.numeral} dim={!isActive} hue={hue} />
+                  {featuredDone ? <Check size={14} /> : <CrystalIcon hue={hue} />}
+                  {featuredDone ? t('holo.collected') : t('holo.collect')}
                 </button>
               </div>
-            );
-          })}
-
-          {/* Mascote ao lado do holocron ativo */}
-          <div className="pointer-events-none absolute left-1/2 top-[58%] z-20 -translate-x-[calc(50%+118px)] translate-y-[52px] sm:-translate-x-[calc(50%+170px)] sm:translate-y-[48px]">
-            <Mascot pose={pose} facing="right" scale={4} say={say} />
-          </div>
-
-          {/* Navegação */}
-          <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-5">
-            <button type="button" onClick={() => go(-1)} className="p-2 text-sith-muted transition-colors hover:text-sith-ink" aria-label={t('holo.prev')}>
-              <ArrowLeft size={18} />
-            </button>
-            <div className="text-center">
-              <p className="eyebrow">{t('holo.holocron', { n: project.numeral })}</p>
-              <p className="font-display text-2xl text-sith-ink sm:text-3xl">{project.title}</p>
+              <p data-flag-in className="mt-4 font-mono text-[9px] uppercase tracking-[0.26em] text-sith-faint">
+                {featured.kind}
+              </p>
             </div>
-            <button type="button" onClick={() => go(1)} className="p-2 text-sith-muted transition-colors hover:text-sith-ink" aria-label={t('holo.next')}>
-              <ArrowRight size={18} />
-            </button>
-          </div>
 
-          {!open && (
-            <div className="pointer-events-none absolute left-1/2 top-[6%] -translate-x-1/2 font-mono text-[10px] uppercase tracking-[0.3em] text-sith-faint sm:top-[10%]">
-              {t('holo.tapHint')}
-            </div>
-          )}
-
-          {/* Cartão do projeto */}
-          {open && (
-            <div
-              ref={cardRef}
-              className="panel absolute left-1/2 top-0 z-30 w-[min(94vw,680px)] -translate-x-1/2 p-5 sm:p-6"
-              role="dialog"
-              aria-label={project.title}
-            >
-              <button
-                type="button"
-                onClick={close}
-                className="absolute right-3 top-3 p-1 text-sith-muted hover:text-sith-ink"
-                aria-label={t('holo.close')}
-              >
-                <X size={16} />
-              </button>
-              <div className="grid gap-5 sm:grid-cols-[200px_1fr] sm:gap-7">
-                <div className="flex aspect-[4/3] flex-col justify-between border border-sith-line bg-sith-bg p-4 sm:aspect-auto">
-                  <span className="font-mono text-[9px] uppercase leading-relaxed tracking-[0.26em] text-sith-faint">
-                    {t('holo.holocron', { n: project.numeral })}
-                    <br />
-                    {project.kind}
-                  </span>
-                  <span className="font-display text-[26px] font-medium leading-[1.05] tracking-tight text-sith-ink">
-                    {project.title}
-                    <span className="text-sith-crimson">.</span>
-                  </span>
-                </div>
-                <div className="min-w-0">
-                  <p className="font-display text-2xl leading-tight text-sith-ink sm:text-[26px]">{project.headline}</p>
-                  <p className="mt-3 text-[13px] leading-relaxed text-sith-muted">{project.description}</p>
-                  <div className="mt-4 flex flex-wrap gap-1.5">
-                    {project.stack.map((s) => (
-                      <span key={s} className="border border-sith-line px-2 py-0.5 font-mono text-[10px] tracking-[0.1em] text-sith-muted">
-                        {s}
-                      </span>
-                    ))}
+            {/* Palco: holocron projeta o vídeo */}
+            <div data-stage className="relative [perspective:1300px]">
+              <div data-tilt className="[transform-style:preserve-3d]">
+                <div data-screen className="relative origin-bottom [transform-style:preserve-3d]">
+                  <Brackets />
+                  <div className="relative overflow-hidden border border-sith-crimson/40 bg-black shadow-[0_0_80px_rgb(var(--c-crimson)/0.35)]">
+                    <video
+                      ref={videoRef}
+                      src={featured.video}
+                      poster={featured.poster}
+                      muted
+                      loop
+                      playsInline
+                      preload="none"
+                      controls={reduced}
+                      aria-label={`${featured.title}: ${featured.headline}`}
+                      className="block aspect-video w-full object-cover"
+                    />
+                    <div aria-hidden className="holo-scan pointer-events-none absolute inset-0" />
+                    <div aria-hidden className="holo-sweep pointer-events-none absolute inset-x-0 top-0 h-[16%]" />
+                    <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,rgb(255_255_255/0.08),transparent_30%)]" />
                   </div>
-                  <div className="mt-5 flex items-center justify-between gap-3 border-t border-sith-line pt-4">
-                    <span className="font-mono text-[9px] uppercase tracking-[0.26em] text-sith-faint">{t('holo.modules', { n: project.stack.length })}</span>
-                    {project.privateRepo ? (
-                      <span className="inline-flex items-center gap-1.5 border border-sith-crimson/40 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-sith-crimson">
-                        <Lock size={11} /> {t('holo.private')}
-                      </span>
-                    ) : (
-                      <a
-                        href={project.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="pixel-btn is-primary inline-flex items-center gap-1.5 !py-2"
-                      >
-                        {t('holo.open')} <ArrowUpRight size={14} />
-                      </a>
-                    )}
-                  </div>
+                  <p aria-hidden className="mt-2 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.26em] text-sith-faint">
+                    <span>{t('holo.transmission')}</span>
+                    <span className="text-sith-crimson">● rec</span>
+                  </p>
                 </div>
               </div>
+              {/* Cone de luz e o holocron que projeta */}
+              <div aria-hidden className="pointer-events-none relative mx-auto -mt-1 h-20 w-[70%] sm:h-28">
+                <div data-cone className="holo-cone absolute inset-0 origin-bottom" />
+              </div>
+              <div data-projector aria-hidden className="relative -mt-6 flex justify-center">
+                <Holocron open size={92} numeral={featured.numeral} hue={hue} />
+              </div>
             </div>
-          )}
+          </div>
+        </div>
+
+        {/* ── Arquivo: os outros holocrons ─────────────────── */}
+        <div data-archive className="mt-24 sm:mt-32">
+          <p className="eyebrow">{t('holo.archive')}</p>
+          <ul className="mt-3">
+            {archive.map((p) => {
+              const open = openId === p.id;
+              const done = collected.has(p.id);
+              return (
+                <li key={p.id} data-row className="group relative">
+                  <span data-row-line aria-hidden className="absolute inset-x-0 top-0 h-px bg-sith-line" />
+                  <span
+                    aria-hidden
+                    className={`absolute inset-x-0 top-0 h-px origin-left bg-sith-crimson transition-transform duration-700 ease-out ${open ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'}`}
+                  />
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-label={t('holo.openAria', { n: p.numeral, title: p.title })}
+                    onClick={(e) => toggle(p.id, e.currentTarget)}
+                    className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-4 py-5 text-left outline-none sm:gap-8 sm:py-7"
+                  >
+                    <span data-holo-icon className="block shrink-0 transition-transform duration-500 group-hover:-translate-y-1 group-hover:scale-110">
+                      <Holocron open={open} size={58} numeral={p.numeral} dim={!open && !done} hue={hue} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-display text-4xl font-light leading-none tracking-tight text-sith-ink transition-all duration-500 group-hover:translate-x-2 group-hover:text-sith-crimson sm:text-6xl">
+                        {p.title}
+                      </span>
+                      <span className="mt-2 block truncate font-mono text-[10px] uppercase tracking-[0.2em] text-sith-faint sm:tracking-[0.26em]">{p.kind}</span>
+                    </span>
+                    <span className="flex items-center gap-4">
+                      <span className="hidden max-w-[26ch] text-right text-sm leading-snug text-sith-muted lg:block">{p.headline}</span>
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center border transition-all duration-500 ${
+                          open ? 'rotate-45 border-sith-crimson bg-sith-crimson text-white' : 'border-sith-line text-sith-muted group-hover:border-sith-crimson group-hover:text-sith-crimson'
+                        }`}
+                      >
+                        <Plus size={18} />
+                      </span>
+                    </span>
+                  </button>
+
+                  {/* Conteúdo do holocron: abre em altura com transição de grade */}
+                  <div className={`grid transition-[grid-template-rows,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+                    <div className="overflow-hidden">
+                      <div className="grid gap-6 pb-8 pl-[74px] sm:pl-[90px] lg:grid-cols-[1.4fr_1fr]">
+                        <div>
+                          <p className="font-display text-2xl font-light italic leading-tight text-sith-ink sm:text-3xl">{p.headline}</p>
+                          <p className="mt-3 max-w-xl text-[13px] leading-relaxed text-sith-muted sm:text-sm">{p.description}</p>
+                        </div>
+                        <div>
+                          <ul className="flex flex-wrap gap-1.5">
+                            {p.stack.map((s) => (
+                              <li key={s} className="border border-sith-line px-2 py-0.5 font-mono text-[10px] tracking-[0.1em] text-sith-muted">
+                                {s}
+                              </li>
+                            ))}
+                          </ul>
+                          <div className="mt-5 flex flex-wrap items-center gap-3">
+                            {p.privateRepo ? (
+                              <span className="inline-flex items-center gap-1.5 border border-sith-crimson/40 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-sith-crimson">
+                                <Lock size={11} /> {t('holo.private')}
+                              </span>
+                            ) : (
+                              <a href={p.link} target="_blank" rel="noopener noreferrer" tabIndex={open ? 0 : -1} className="pixel-btn is-primary inline-flex items-center gap-1.5 !py-2">
+                                {t('holo.open')} <ArrowUpRight size={14} />
+                              </a>
+                            )}
+                            {done && (
+                              <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.22em] text-sith-faint">
+                                <Check size={12} /> {t('holo.collected')}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+            <li aria-hidden className="h-px bg-sith-line" />
+          </ul>
         </div>
       </div>
 

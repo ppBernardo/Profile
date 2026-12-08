@@ -223,12 +223,30 @@ export interface Project {
   link?: string;
   privateRepo?: boolean;
   kind: string;
+  /** Projeto principal: abre a seção em destaque, com vídeo. */
+  featured?: boolean;
+  video?: string;
+  poster?: string;
 }
 
 export const PROJECTS: Project[] = [
   {
-    id: 'pawvelleco',
+    id: 'velora',
     numeral: 'I',
+    title: 'Velora',
+    headline: 'Atendimento e campanhas na API oficial do WhatsApp Business.',
+    description:
+      'Plataforma para a equipe atender, vender e não deixar nenhuma conversa para trás: um único número oficial para a empresa toda, filas por departamento, campanhas com entrega, leitura e resposta medidas, chatbot, copiloto de IA e relatórios.',
+    stack: ['Atendimento', 'Campanhas', 'Chatbot', 'Copiloto de IA', 'Relatórios', 'Filas'],
+    link: 'https://velora.izcode.com.br/',
+    kind: 'projeto principal · produto IZCode',
+    featured: true,
+    video: '/projects/velora.mp4',
+    poster: '/projects/velora-poster.jpg',
+  },
+  {
+    id: 'pawvelleco',
+    numeral: 'II',
     title: 'Pawvelleco',
     headline: 'Loja virtual de produtos pet para o mercado americano.',
     description:
@@ -239,7 +257,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'finance-flow',
-    numeral: 'II',
+    numeral: 'III',
     title: 'Finance Flow',
     headline: 'Dashboard de gestão financeira pessoal.',
     description:
@@ -250,7 +268,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'izcode',
-    numeral: 'III',
+    numeral: 'IV',
     title: 'Iz Code',
     headline: 'Sites institucionais e landing pages para pequenos negócios.',
     description:
@@ -261,7 +279,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'motomax',
-    numeral: 'IV',
+    numeral: 'V',
     title: 'MotoMax',
     headline: 'Catálogo de motocicletas full stack.',
     description:
@@ -272,7 +290,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'chamados',
-    numeral: 'V',
+    numeral: 'VI',
     title: 'Sistema de Chamados',
     headline: 'Suporte corporativo em produção.',
     description:

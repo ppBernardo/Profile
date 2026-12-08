@@ -20,6 +20,9 @@ import HolocronSection from './components/HolocronSection';
 import TatooineEntry from './components/TatooineEntry';
 import ContactSection from './components/ContactSection';
 import Footer from './components/Footer';
+import SpaceBackdrop from './components/SpaceBackdrop';
+import SectionSeam from './components/SectionSeam';
+import StoryRail from './components/StoryRail';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -68,8 +71,23 @@ function Shell() {
   useEffect(() => {
     // Fontes e layout já estão prontos: recalcula os triggers após a tela de carregamento sair.
     if (!ready) return;
-    const id = window.setTimeout(() => ScrollTrigger.refresh(), 120);
-    return () => window.clearTimeout(id);
+    const id = window.setTimeout(() => {
+      ScrollTrigger.sort();
+      ScrollTrigger.refresh();
+    }, 120);
+    // Seções de leitura esmaecem ao sair por cima: a atenção passa para a ponte e o próximo capítulo.
+    const ctx = gsap.context(() => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      ['sobre', 'commits', 'holocrons'].forEach((sid) => {
+        const el = document.getElementById(sid);
+        if (!el) return;
+        gsap.fromTo(el, { opacity: 1 }, { opacity: 0.15, ease: 'none', scrollTrigger: { trigger: el, start: 'bottom 60%', end: 'bottom top', scrub: true } });
+      });
+    });
+    return () => {
+      window.clearTimeout(id);
+      ctx.revert();
+    };
   }, [ready]);
 
   return (
@@ -79,15 +97,24 @@ function Shell() {
         {/* As seções só montam depois da escolha do lado: os modelos 3D e as falas dependem dela. */}
         {side && (
           <div className="relative min-h-screen bg-sith-void text-sith-ink">
+            <SpaceBackdrop />
             <Grain />
             <Navigation />
-            <main>
+            <StoryRail />
+            {/* Entre as seções, pontes que abrem para o céu único e anunciam o próximo capítulo. */}
+            <main className="relative">
               <HeroSection ready={ready} />
+              <SectionSeam to="sobre" />
               <AboutSection />
+              <SectionSeam to="commits" />
               <CommitsSection />
+              <SectionSeam to="agora" />
               <MissionSection />
+              <SectionSeam to="campanhas" />
               <ExperienceSection />
+              <SectionSeam to="frota" />
               <FleetSection />
+              <SectionSeam to="holocrons" />
               <HolocronSection />
               <TatooineEntry />
               <ContactSection />

@@ -663,3 +663,62 @@ html.lenis body {
   .ticker-run { animation: none; }
   .phone-float, .phone-halo, .nfc-ring, .slot-pulse { animation: none; }
 }
+
+/* ── Continuidade e microinterações ────────────────── */
+/* Item do menu do capítulo em que a pessoa está (StoryRail publica html[data-section]). */
+html[data-section='sobre'] [data-nav='sobre'],
+html[data-section='commits'] [data-nav='commits'],
+html[data-section='agora'] [data-nav='agora'],
+html[data-section='campanhas'] [data-nav='campanhas'],
+html[data-section='frota'] [data-nav='frota'],
+html[data-section='holocrons'] [data-nav='holocrons'],
+html[data-section='contato'] [data-nav='contato'] {
+  color: var(--ink);
+}
+html[data-section='sobre'] [data-nav='sobre'] > span,
+html[data-section='commits'] [data-nav='commits'] > span,
+html[data-section='agora'] [data-nav='agora'] > span,
+html[data-section='campanhas'] [data-nav='campanhas'] > span,
+html[data-section='frota'] [data-nav='frota'] > span,
+html[data-section='holocrons'] [data-nav='holocrons'] > span,
+html[data-section='contato'] [data-nav='contato'] > span {
+  width: 100%;
+}
+.pixel-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 0 var(--px-edge), 0 0 22px rgb(var(--c-crimson) / 0.35);
+}
+.pixel-btn:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--crimson);
+  outline-offset: 3px;
+}
+
+/* ── Holocrons · projetor holográfico ──────────────── */
+.holo-scan {
+  background: repeating-linear-gradient(180deg, rgb(var(--c-crimson) / 0.10) 0 1px, transparent 1px 4px);
+  mix-blend-mode: screen;
+}
+.holo-sweep {
+  background: linear-gradient(180deg, transparent, rgb(var(--c-crimson) / 0.25), transparent);
+  animation: holo-sweep 4.5s linear infinite;
+}
+@keyframes holo-sweep {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(800%); }
+}
+.holo-cone {
+  background: linear-gradient(0deg, rgb(var(--c-crimson) / 0.45), rgb(var(--c-crimson) / 0.04));
+  clip-path: polygon(44% 100%, 56% 100%, 100% 0, 0 0);
+  animation: holo-flicker 3s ease-in-out infinite;
+}
+@keyframes holo-flicker {
+  0%, 100% { opacity: 0.8; }
+  45% { opacity: 0.55; }
+  50% { opacity: 0.9; }
+  55% { opacity: 0.6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .holo-sweep, .holo-cone { animation: none; }
+}
