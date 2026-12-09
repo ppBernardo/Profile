@@ -29,6 +29,10 @@ const LAND = 0.8;
 /** O relevo das dunas se repete a cada PERIOD em z: o chão desliza sem emenda. */
 const PERIOD = 90;
 const SHIP_Z = -6;
+/** Piloto automático: quanto tempo o voo leva sozinho, da órbita ao pouso, sem scroll. */
+const FLIGHT_SECONDS = 22;
+/** Até onde ele vai sozinho no desktop: nave pousada. O trecho final (câmera baixando até a areia) é do scroll. */
+const AUTO_CAP = 0.925;
 
 interface Descent {
   p: number;
@@ -120,8 +124,10 @@ function World({ state, accent }: { state: MutableRefObject<Descent>; accent: st
 
   const sparkSeeds = useMemo(() => {
     const r = rng(4);
-    return Array.from({ length: 110 }, () => ({ a: r() * Math.PI * 2, rad: 0.6 + r() * 5, z: r() * 60, len: 0.6 + r() * 2.2 }));
+    return Array.from({ length: 130 }, () => ({ a: r() * Math.PI * 2, rad: 0.9 + r() * 6, z: r() * 60, len: 0.6 + r() * 2.2 }));
   }, []);
+  const cold = useMemo(() => new THREE.Color('#dfe6f2'), []);
+  const hot = useMemo(() => new THREE.Color('#ffb060'), []);
   // Poeira como névoa: pontos grandes com uma textura esfumada, sem contorno.
   const dustTex = useMemo(() => {
     const c = document.createElement('canvas');
@@ -166,6 +172,9 @@ function World({ state, accent }: { state: MutableRefObject<Descent>; accent: st
 
     // Estrelas e planeta: a órbita.
     if (stars.current) {
+      // O céu inteiro gira devagar: mesmo em órbita, a nave está sempre em curva.
+      stars.current.rotation.z = f.t * 0.008;
+      stars.current.rotation.x = Math.sin(f.t * 0.05) * 0.04;
       (stars.current.material as THREE.PointsMaterial).opacity = 1 - smooth(REENTRY, REENTRY + 0.12, p);
       stars.current.visible = p < REENTRY + 0.13;
     }
@@ -173,7 +182,7 @@ function World({ state, accent }: { state: MutableRefObject<Descent>; accent: st
       const k = smooth(0, REENTRY + 0.1, p);
       planet.current.visible = p < REENTRY + 0.12;
       planet.current.position.set(lerp(9, 0, k), lerp(-13, -33, k), lerp(-150, -46, k * k));
-      planet.current.rotation.y = f.t * 0.01 + 0.4;
+      planet.current.rotation.y = f.t * 0.02 + 0.4;
     }
 
     // Reentrada: um escudo de calor na frente da nave e faíscas passando.
@@ -182,13 +191,20 @@ function World({ state, accent }: { state: MutableRefObject<Descent>; accent: st
       glow.current.scale.set(1.15 + Math.sin(f.t * 40) * 0.06, 1.15 + Math.cos(f.t * 37) * 0.06, 0.5);
       (glow.current.material as THREE.MeshBasicMaterial).opacity = heat * 0.34;
     }
+    // Riscos de velocidade o tempo todo: poeira de estrelas na órbita, faíscas na reentrada,
+    // areia no vento sobre as dunas. É o que mantém a sensação de voo mesmo sem scroll.
     if (sparks.current) {
-      sparks.current.visible = heat > 0.02;
+      const wind = Math.max(heat, 0.34 * (1 - land));
+      sparks.current.visible = wind > 0.02;
+      (sparks.current.material as THREE.MeshBasicMaterial).color.lerpColors(cold, hot, Math.max(heat, air * 0.6));
+      const rate = 46 + heat * 60;
       sparkSeeds.forEach((sp, i) => {
-        const z = -55 + ((f.t * 90 + sp.z) % 60);
-        dummy.position.set(Math.cos(sp.a) * sp.rad, Math.sin(sp.a) * sp.rad - 0.5, z);
+        const z = -55 + ((f.t * rate + sp.z) % 60);
+        const y = Math.sin(sp.a) * sp.rad - 0.5;
+        // Sobre as dunas, nada passa por baixo do chão.
+        dummy.position.set(Math.cos(sp.a) * sp.rad, air > 0.5 ? Math.abs(y) * 0.8 - 0.6 : y, z);
         dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(0.035 * heat, 0.035 * heat, sp.len * heat);
+        dummy.scale.set(0.03 * wind, 0.03 * wind, sp.len * (0.5 + heat) * wind * 1.4);
         dummy.updateMatrix();
         sparks.current!.setMatrixAt(i, dummy.matrix);
       });
@@ -349,7 +365,6 @@ function Lander({ model, state, gear: hasGear }: { model: FighterModel; state: M
     const p = m.p;
     const enter = smooth(0, 0.2, p);
     const heat = Math.sin(Math.PI * clamp01((p - REENTRY) / (CRUISE + 0.04 - REENTRY)));
-    const dive = clamp01((p - REENTRY) / (CRUISE - REENTRY));
     const cruise = smooth(CRUISE - 0.05, CRUISE + 0.05, p) * (1 - smooth(LAND - 0.04, LAND + 0.04, p));
     const land = smooth(LAND, 0.93, p);
     const settle = smooth(0.9, 0.96, p);
@@ -359,8 +374,9 @@ function Lander({ model, state, gear: hasGear }: { model: FighterModel; state: M
 
     // Trajetória: curvas em S na reentrada, serpenteio leve no rasante, e o ponteiro por cima.
     const free = 1 - land;
-    const tx = (Math.sin(dive * Math.PI * 2) * 1.1 * heat + Math.sin(t * 0.42) * 0.55 * cruise + state.current.px * 1.3 * (0.4 + cruise * 0.6)) * free;
-    const flyY = -0.55 + Math.sin(t * 0.8) * 0.12 * free + state.current.py * 0.3 * cruise + heat * -0.25;
+    const orbiting = 1 - smooth(REENTRY - 0.04, REENTRY + 0.04, p);
+    const tx = (Math.sin(t * 0.33) * 0.5 * orbiting + Math.sin(t * 0.62) * 1.15 * heat + Math.sin(t * 0.42) * 0.6 * cruise + state.current.px * 1.3 * (0.4 + cruise * 0.6)) * free;
+    const flyY = -0.55 + Math.sin(t * 0.8) * 0.12 * free + Math.sin(t * 0.47 + 1) * 0.18 * orbiting + state.current.py * 0.3 * cruise + heat * -0.25;
     const ty = lerp(lerp(4.2, flyY, enter), rest, land);
     const nx = m.first ? tx : damp(m.x, tx, 2.6, d);
     const ny = m.first ? ty : damp(m.y, ty, 3.2, d);
@@ -486,6 +502,16 @@ export default function TatooineEntry() {
       }
     };
 
+    // O voo nunca para: enquanto a seção está na tela, a nave avança sozinha até pousar.
+    // O scroll adianta a viagem; rolar para trás volta o voo para aquele ponto.
+    const run = { scroll: 0, auto: 0, on: false, cap: AUTO_CAP };
+    const tick = (_time: number, deltaMs: number) => {
+      if (!run.on) return;
+      const now = Math.max(run.scroll, run.auto);
+      run.auto = Math.min(run.cap, now + Math.min(deltaMs, 50) / 1000 / FLIGHT_SECONDS);
+      apply(Math.max(run.scroll, run.auto));
+    };
+
     const mm = gsap.matchMedia();
     const ctx = gsap.context(() => {
       if (reduced) {
@@ -493,31 +519,44 @@ export default function TatooineEntry() {
         return;
       }
       apply(0);
-      // Desktop: a descida é guiada pelo scroll, com a seção fixa.
+      gsap.ticker.add(tick);
+      // Decola quando a seção chega, e reinicia se o visitante voltar para cima dela.
+      ScrollTrigger.create({
+        trigger: section,
+        start: 'top 65%',
+        onEnter: () => {
+          run.on = true;
+        },
+        onLeaveBack: () => {
+          run.on = false;
+          run.auto = 0;
+          run.scroll = 0;
+          apply(0);
+        },
+      });
+      // Desktop: a seção fica fixa e o scroll adianta o voo.
       mm.add('(min-width: 768px)', () => {
-        apply(0);
+        run.cap = AUTO_CAP;
         ScrollTrigger.create({
           trigger: section,
           start: 'top top',
           end: '+=260%',
           pin: true,
-          scrub: 0.6,
           invalidateOnRefresh: true,
-          onUpdate: (self) => apply(self.progress),
+          onUpdate: (self) => {
+            run.scroll = self.progress;
+            if (self.direction < 0) run.auto = self.progress;
+            run.on = true;
+          },
         });
       });
-      // Celular: sem pin — a descida toca sozinha, como uma cena, quando a seção entra na tela.
+      // Celular: sem pin — o voo inteiro toca sozinho, até a areia.
       mm.add('(max-width: 767px)', () => {
-        apply(0);
-        const run = { p: 0 };
-        const tween = gsap.to(run, { p: 1, duration: 9, ease: 'power1.inOut', paused: true, onUpdate: () => apply(run.p) });
-        ScrollTrigger.create({ trigger: section, start: 'top 60%', once: true, onEnter: () => tween.play() });
-        return () => {
-          tween.kill();
-        };
+        run.cap = 1;
       });
     }, section);
     return () => {
+      gsap.ticker.remove(tick);
       mm.revert();
       ctx.revert();
     };
