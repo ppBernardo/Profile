@@ -103,7 +103,7 @@ export default function AboutSection() {
             <dt className="font-mono text-[10px] uppercase leading-relaxed tracking-[0.2em] text-sith-faint">{row.k}</dt>
             <dd>
               <p className="text-[13px] leading-snug text-sith-ink sm:text-sm">{row.v}</p>
-              <p className="mt-0.5 font-mono text-[10px] leading-relaxed tracking-[0.1em] text-sith-crimson/70">{row.s}</p>
+              <p className="mt-0.5 hidden font-mono text-[10px] leading-relaxed tracking-[0.1em] text-sith-crimson/70 sm:block">{row.s}</p>
             </dd>
           </div>
         ))}
@@ -143,12 +143,12 @@ export default function AboutSection() {
   }
 
   return (
-    <section ref={rootRef} id="sobre" className="relative bg-sith-void" style={{ height: `${LAYERS * 85 + 100}vh` }}>
-      <div ref={stageRef} className="sticky top-0 flex h-screen flex-col overflow-hidden px-5 pb-6 pt-20 sm:px-8 lg:flex-row lg:items-center lg:gap-[6vw] lg:px-[7vw] lg:pb-0 lg:pt-16">
+    <section ref={rootRef} id="sobre" className="relative h-[250vh] bg-sith-void lg:h-[355vh]">
+      <div ref={stageRef} className="sticky top-0 flex h-[100svh] flex-col overflow-hidden px-5 pb-6 pt-20 sm:px-8 lg:flex-row lg:items-center lg:gap-[6vw] lg:px-[7vw] lg:pb-0 lg:pt-16">
         <div aria-hidden className="pointer-events-none absolute -left-40 top-1/4 h-[70vh] w-[70vh] rounded-full opacity-40" style={{ background: 'radial-gradient(circle, rgb(var(--c-blood) / 0.35), transparent 65%)' }} />
 
         {/* Holograma */}
-        <div className="relative flex h-[30vh] shrink-0 flex-col items-center lg:h-[72vh] lg:w-[38%]">
+        <div className="relative flex h-[23svh] shrink-0 flex-col items-center lg:h-[72vh] lg:w-[38%]">
           <div className="min-h-0 flex-1">
             <Hologram src={bust} buildKey={layer} alt={PROFILE.fullName} />
           </div>
@@ -177,7 +177,7 @@ export default function AboutSection() {
               </button>
             ))}
           </div>
-          <div key={layer} className="panel-in mt-5 max-h-[44vh] overflow-y-auto pr-1 lg:max-h-none lg:min-h-[46vh] lg:overflow-visible">
+          <div key={layer} className="panel-in mt-4 lg:mt-5 lg:min-h-[46vh]">
             {panels[layer]}
           </div>
         </div>

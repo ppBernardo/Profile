@@ -342,12 +342,12 @@ export default function CrawlHero({ ready }: Props) {
           className="pointer-events-none absolute inset-0 overflow-hidden"
           style={{ perspective: '340px', perspectiveOrigin: '50% 36%', maskImage: 'linear-gradient(to bottom, transparent 8%, black 46%)', WebkitMaskImage: 'linear-gradient(to bottom, transparent 8%, black 46%)' }}
         >
-          <div ref={planeRef} className="absolute bottom-0 left-1/2 h-[150vh] w-[min(88vw,780px)]" style={{ transform: 'translateX(-50%) rotateX(36deg)', transformOrigin: '50% 100%' }}>
+          <div ref={planeRef} className="absolute bottom-0 left-1/2 h-[150vh] w-[min(96vw,780px)] [--tilt:26deg] sm:[--tilt:36deg]" style={{ transform: 'translateX(-50%) rotateX(var(--tilt))', transformOrigin: '50% 100%' }}>
             <div ref={textRef} className="absolute left-0 top-full w-full text-center will-change-transform">
               <p className="font-mono text-[clamp(11px,1.5vw,16px)] uppercase tracking-[0.5em] text-sith-crimson">{t('hero.crawlKicker', { year: new Date().getFullYear() })}</p>
               <p className="mt-6 font-display text-[clamp(44px,9vw,104px)] font-medium uppercase leading-[0.95] tracking-tight text-sith-ink">{PROFILE.name}</p>
               {(['hero.crawl1', 'hero.crawl2', 'hero.crawl3'] as const).map((k) => (
-                <p key={k} className="mt-10 text-justify font-display text-[clamp(22px,3.6vw,42px)] font-medium leading-[1.35] text-sith-ink" style={{ textAlignLast: 'center' }}>
+                <p key={k} className="mt-10 text-justify font-display text-[clamp(27px,3.6vw,42px)] font-medium leading-[1.35] text-sith-ink" style={{ textAlignLast: 'center' }}>
                   {t(k)}
                 </p>
               ))}

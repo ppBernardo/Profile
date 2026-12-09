@@ -566,8 +566,9 @@ function Prey({ model, count, flight, compact }: { model: FighterModel; count: n
       if (boom.current && e >= 0 && e < 1) {
         hit = true;
         boom.current.position.set(x, y, z);
-        boom.current.scale.setScalar(0.3 + expoOut(e) * 1.5);
-        (boom.current.material as THREE.MeshBasicMaterial).opacity = (1 - e) * 0.85;
+        // Em tela estreita a câmera abre mais e fica perto: a explosão precisa ser menor e mais leve.
+        boom.current.scale.setScalar((0.3 + expoOut(e) * 1.5) * (compact ? 0.45 : 1));
+        (boom.current.material as THREE.MeshBasicMaterial).opacity = (1 - e) * (compact ? 0.55 : 0.85);
       }
     }
     fleet.current?.commit();

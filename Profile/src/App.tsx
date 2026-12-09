@@ -51,8 +51,15 @@ function Shell() {
     gsap.ticker.add(raf);
     gsap.ticker.lagSmoothing(0);
 
+    // No celular a barra de endereço aparece e some durante o scroll, e isso dispara "resize" só de
+    // altura. Recalcular os gatilhos nessa hora faz as seções presas pularem: só recalcula quando a
+    // largura muda (girar o aparelho, redimensionar a janela).
+    ScrollTrigger.config({ ignoreMobileResize: true });
+    let lastWidth = window.innerWidth;
     let resizeTimer: ReturnType<typeof setTimeout> | undefined;
     const onResize = () => {
+      if (window.innerWidth === lastWidth) return;
+      lastWidth = window.innerWidth;
       if (resizeTimer !== undefined) clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => ScrollTrigger.refresh(), 150);
     };

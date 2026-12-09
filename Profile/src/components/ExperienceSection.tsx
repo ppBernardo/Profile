@@ -53,13 +53,14 @@ function MissionCard({ exp, i, total, t }: { exp: Experience; i: number; total: 
           <Calendar size={11} /> {exp.duration}
         </span>
       </div>
-      <p data-in className="mt-4 text-[13px] leading-relaxed text-sith-muted">
+      <p data-in className="mt-3 line-clamp-3 text-[13px] leading-relaxed text-sith-muted lg:mt-4 lg:line-clamp-none">
         {exp.summary}
       </p>
       {exp.highlights && (
         <ul data-in className="mt-3 space-y-1.5">
-          {exp.highlights.map((h) => (
-            <li key={h} className="flex gap-2 text-[12px] leading-relaxed text-sith-muted">
+          {exp.highlights.map((h, hi) => (
+            // No celular cabem dois destaques, sem rolagem interna (ela prendia o dedo no painel).
+            <li key={h} className={`gap-2 text-[12px] leading-relaxed text-sith-muted ${hi > 1 ? 'hidden lg:flex' : 'flex'}`}>
               <span className="mt-[7px] h-1 w-1 shrink-0 bg-sith-crimson" aria-hidden />
               <span>{h}</span>
             </li>
@@ -189,6 +190,8 @@ export default function ExperienceSection() {
   useEffect(() => {
     if (reduced) return;
     let timer: number | undefined;
+    // No toque o scroll tem inércia própria: puxar a página nesse momento briga com o dedo.
+    if (window.matchMedia('(pointer: coarse)').matches) return;
     const settle = () => {
       // A curva suave começa devagar: sem esta espera o ímã acharia que o scroll parou e puxaria de volta.
       const wait = travelUntil.current - performance.now();
@@ -258,8 +261,8 @@ export default function ExperienceSection() {
   const outro = active >= n;
 
   return (
-    <section ref={rootRef} id="campanhas" className="relative bg-sith-void" style={{ height: `${(n + 2) * STEP + 100}vh` }}>
-      <div className="sticky top-0 h-screen overflow-hidden">
+    <section ref={rootRef} id="campanhas" className="relative bg-sith-void" style={{ height: `${(n + 2) * (compact ? 36 : STEP) + 100}vh` }}>
+      <div className="sticky top-0 h-[100svh] overflow-hidden">
         <div className="absolute inset-0">
           {near && (
             <Suspense fallback={null}>
@@ -297,7 +300,7 @@ export default function ExperienceSection() {
         {/* Painel da missão, quando a nave chega */}
         {card >= 0 && card < n && (
           <div className={`pointer-events-none absolute inset-x-0 bottom-0 transition-[opacity,transform] duration-500 ease-out ${exp ? 'opacity-100' : '-translate-x-4 opacity-0'} px-4 pb-[76px] sm:px-8 sm:pb-24 lg:inset-y-0 lg:left-[5vw] lg:right-auto lg:flex lg:w-[min(36vw,520px)] lg:items-center lg:px-0 lg:pb-0`}>
-            <article key={card} className={`panel-in panel relative ${exp ? 'pointer-events-auto' : ''} max-h-[50vh] overflow-y-auto p-5 backdrop-blur-md sm:p-7 lg:max-h-[78vh]`}>
+            <article key={card} className={`panel-in panel relative ${exp ? 'pointer-events-auto' : ''} max-h-[54svh] overflow-hidden p-4 backdrop-blur-md sm:p-7 lg:max-h-[78vh] lg:overflow-y-auto`}>
               <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sith-crimson to-transparent" />
               <MissionCard exp={chapters[card]} i={card} total={n} t={t} />
             </article>

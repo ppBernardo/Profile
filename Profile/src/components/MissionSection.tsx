@@ -339,8 +339,8 @@ export default function MissionSection() {
   const last = step === STEPS - 1;
 
   return (
-    <section id="agora" ref={wrapRef} aria-label={m.eyebrow} className={`relative bg-sith-void ${reduced ? '' : 'h-[560vh]'}`}>
-      <div className={`${reduced ? 'relative py-24' : 'sticky top-0 h-screen'} overflow-hidden`}>
+    <section id="agora" ref={wrapRef} aria-label={m.eyebrow} className={`relative bg-sith-void ${reduced ? '' : 'h-[390vh] lg:h-[560vh]'}`}>
+      <div className={`${reduced ? 'relative py-24' : 'sticky top-0 h-[100svh]'} overflow-hidden`}>
         <div className="pointer-events-none absolute inset-x-0 top-0 hairline" />
 
         {/* Número gigante da cena, ao fundo */}
@@ -354,7 +354,7 @@ export default function MissionSection() {
 
         <div className="relative mx-auto grid h-full max-w-7xl grid-rows-[auto_1fr] gap-4 px-5 pb-6 pt-20 sm:px-8 lg:grid-cols-[1fr_1fr] lg:grid-rows-1 lg:items-center lg:gap-10 lg:pb-0 lg:pt-0">
           {/* Texto das cenas */}
-          <div className="relative z-10 min-h-[350px] lg:min-h-[460px]">
+          <div className="relative z-10 min-h-[38svh] lg:min-h-[460px]">
             <p className="eyebrow !text-sith-crimson">{m.eyebrow}</p>
             <p className="mt-2 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] text-sith-muted">
               <span className="blink-dot inline-block h-1.5 w-1.5 rounded-full bg-sith-crimson shadow-glow" />
@@ -372,14 +372,14 @@ export default function MissionSection() {
                     key={s.title}
                     aria-hidden={!on}
                     className={`${reduced ? (on ? 'mb-8' : 'hidden') : 'absolute inset-x-0 top-0'} transition-all duration-700 ease-out ${
-                      on ? 'translate-y-0 opacity-100 blur-0' : `pointer-events-none opacity-0 blur-md ${step > i ? '-translate-y-10' : 'translate-y-10'}`
+                      on ? 'translate-y-0 opacity-100 lg:blur-0' : `pointer-events-none opacity-0 lg:blur-md ${step > i ? '-translate-y-10' : 'translate-y-10'}`
                     }`}
                   >
-                    <h2 className="font-display text-[2.6rem] font-light leading-[0.98] tracking-tight text-sith-ink sm:text-6xl lg:text-7xl">
+                    <h2 className="font-display text-[2.15rem] font-light leading-[0.98] tracking-tight text-sith-ink sm:text-6xl lg:text-7xl">
                       {s.title.replace(/\.$/, '')}
                       <span className="text-sith-crimson text-glow-crimson">.</span>
                     </h2>
-                    <p className="mt-4 max-w-md text-sm leading-relaxed text-sith-muted sm:text-base lg:mt-6">{s.desc}</p>
+                    <p className="mt-3 max-w-md text-[13px] leading-relaxed text-sith-muted sm:text-base lg:mt-6">{s.desc}</p>
 
                     {i === 0 && (
                       <ul className="mt-5 hidden flex-wrap gap-2 lg:flex">
@@ -428,10 +428,11 @@ export default function MissionSection() {
           </div>
 
           {/* Palco do celular */}
-          <div className="relative flex min-h-0 items-center justify-center [perspective:1400px]">
+          {/* No celular o aparelho sai na última cena: o espaço fica para a chamada e os botões. */}
+          <div className={`relative flex min-h-0 items-center justify-center [perspective:1400px] ${last ? 'max-lg:invisible' : ''}`}>
             <div aria-hidden className="phone-halo absolute h-[70%] w-[70%] rounded-full bg-sith-crimson/25 blur-[90px]" />
             <div aria-hidden className="absolute bottom-[6%] h-10 w-[46%] rounded-[100%] bg-black/80 blur-2xl lg:bottom-[9%]" />
-            <div className="origin-center scale-[0.5] [transform-style:preserve-3d] sm:scale-[0.62] lg:scale-100">
+            <div className="origin-center scale-[0.56] [transform-style:preserve-3d] sm:scale-[0.62] lg:scale-100">
               <div data-phone-enter className="[transform-style:preserve-3d]">
                 <div data-phone-mouse className="[transform-style:preserve-3d]">
                   <div className="phone-float [transform-style:preserve-3d]">

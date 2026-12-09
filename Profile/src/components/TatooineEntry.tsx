@@ -189,7 +189,8 @@ function World({ state, accent }: { state: MutableRefObject<Descent>; accent: st
     if (glow.current) {
       glow.current.visible = heat > 0.02;
       glow.current.scale.set(1.15 + Math.sin(f.t * 40) * 0.06, 1.15 + Math.cos(f.t * 37) * 0.06, 0.5);
-      (glow.current.material as THREE.MeshBasicMaterial).opacity = heat * 0.34;
+      // Some quando o céu do deserto aparece: contra o céu claro o brilho virava um disco.
+      (glow.current.material as THREE.MeshBasicMaterial).opacity = heat * 0.34 * (1 - air);
     }
     // Riscos de velocidade o tempo todo: poeira de estrelas na órbita, faíscas na reentrada,
     // areia no vento sobre as dunas. É o que mantém a sensação de voo mesmo sem scroll.
@@ -508,9 +509,28 @@ export default function TatooineEntry() {
     const tick = (_time: number, deltaMs: number) => {
       if (!run.on) return;
       const now = Math.max(run.scroll, run.auto);
-      run.auto = Math.min(run.cap, now + Math.min(deltaMs, 50) / 1000 / FLIGHT_SECONDS);
+      // Tempo real: em aparelho lento o voo dura os mesmos segundos, só com menos quadros.
+      // (O teto evita um salto grande depois de a aba ficar em segundo plano.)
+      run.auto = Math.min(run.cap, now + Math.min(deltaMs, 400) / 1000 / FLIGHT_SECONDS);
       apply(Math.max(run.scroll, run.auto));
     };
+
+    // Decola quando a seção entra na tela, e reinicia se o visitante voltar para cima dela.
+    // (Observador de interseção: funciona igual com a seção presa, no desktop, e solta, no celular.)
+    const takeoff = new IntersectionObserver(
+      ([e]) => {
+        if (reduced) return;
+        if (e.isIntersecting) run.on = true;
+        else if (e.boundingClientRect.top > 0) {
+          run.on = false;
+          run.auto = 0;
+          run.scroll = 0;
+          apply(0);
+        }
+      },
+      { threshold: 0.3 }
+    );
+    takeoff.observe(section);
 
     const mm = gsap.matchMedia();
     const ctx = gsap.context(() => {
@@ -520,20 +540,6 @@ export default function TatooineEntry() {
       }
       apply(0);
       gsap.ticker.add(tick);
-      // Decola quando a seção chega, e reinicia se o visitante voltar para cima dela.
-      ScrollTrigger.create({
-        trigger: section,
-        start: 'top 65%',
-        onEnter: () => {
-          run.on = true;
-        },
-        onLeaveBack: () => {
-          run.on = false;
-          run.auto = 0;
-          run.scroll = 0;
-          apply(0);
-        },
-      });
       // Desktop: a seção fica fixa e o scroll adianta o voo.
       mm.add('(min-width: 768px)', () => {
         run.cap = AUTO_CAP;
@@ -556,6 +562,7 @@ export default function TatooineEntry() {
       });
     }, section);
     return () => {
+      takeoff.disconnect();
       gsap.ticker.remove(tick);
       mm.revert();
       ctx.revert();

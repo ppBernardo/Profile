@@ -182,8 +182,8 @@ export default function CommitsSection() {
   }
 
   return (
-    <section ref={rootRef} id="commits" className="relative bg-sith-void" style={{ height: '340vh' }}>
-      <div className="sticky top-0 h-screen overflow-hidden">
+    <section ref={rootRef} id="commits" className="relative h-[250vh] bg-sith-void md:h-[340vh]">
+      <div className="sticky top-0 h-[100svh] overflow-hidden">
         <div
           className="absolute inset-0"
           onPointerMove={(e) => {
