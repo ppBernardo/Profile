@@ -20,6 +20,10 @@ export interface FleetMotion {
   active: number;
   /** 0..1 — a ala de caças acelera (lançamento do hangar). */
   tieBoost: number;
+  /** 0..1 — raio-X: o casco da capitânia vira planta em linhas e os sistemas internos aparecem. */
+  xray: number;
+  /** 0..n — quantos sistemas já estão energizados (fracionário: o próximo acende aos poucos). */
+  online: number;
 }
 
 export interface ShipPose {
@@ -104,6 +108,8 @@ const FOCUS = [
 /** Rumo dos disparos: bombordo-frente, de leve para cima — o alvo está fora de cena, à esquerda. */
 const FIRE_DIR = new THREE.Vector3(-0.85, 0.1, 0.5).normalize();
 const BOLT_COUNT = 10;
+/** Disparos das torres ao selecionar o sistema de armas. Desligado: a seção é uma planta técnica, não um combate. */
+const WEAPONS_FIRE: boolean = false;
 /** Unidades da nave por segundo. */
 const BOLT_SPEED = 1.6;
 const BOLT_LIFE = 1.2;
@@ -168,7 +174,13 @@ export default function CapitalShip({ spec, motion, children, hotspots = [] }: P
   const hotRefs = useRef<(THREE.PointLight | null)[]>([]);
   const boltRefs = useRef<(THREE.Group | null)[]>([]);
   const flashRefs = useRef<(THREE.Sprite | null)[]>([]);
-  const sm = useRef({ px: 0, py: 0, orbit: 0, dx: 0, dy: 0, dz: 0, yaw: 0, pitch: 0, roll: 0, shield: 0 });
+  const sm = useRef({ px: 0, py: 0, orbit: 0, dx: 0, dy: 0, dz: 0, yaw: 0, pitch: 0, roll: 0, shield: 0, xray: 0, online: 0, boost: 0 });
+  const wireRef = useRef<THREE.Group>(null);
+  const innerRef = useRef<THREE.Group>(null);
+  const reactorRef = useRef<THREE.Mesh>(null);
+  const reactorLight = useRef<THREE.PointLight>(null);
+  const nodeRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const pulseRefs = useRef<(THREE.Mesh | null)[]>([]);
   const weapons = useRef({
     bolts: Array.from({ length: BOLT_COUNT }, (): Bolt => ({ active: false, age: 0, pos: new THREE.Vector3(), dir: new THREE.Vector3() })),
     next: 0,
@@ -182,6 +194,45 @@ export default function CapitalShip({ spec, motion, children, hotspots = [] }: P
 
   // Cada nave usa um clone (geometria e materiais compartilhados).
   const object = useMemo(() => scene.clone(true), [scene]);
+
+  // Raio-X: a mesma nave só com as arestas, como planta de engenharia (só a capitânia).
+  const lineMat = useMemo(
+    () => new THREE.LineBasicMaterial({ color: new THREE.Color(model.bolt).lerp(new THREE.Color('#ffffff'), 0.3), transparent: true, opacity: 0, depthWrite: false }),
+    [model.bolt]
+  );
+  const wire = useMemo(() => {
+    if (!isFlag) return null;
+    const root = scene.clone(true);
+    const meshes: THREE.Mesh[] = [];
+    root.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+    });
+    meshes.forEach((mesh) => {
+      const lines = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 42), lineMat);
+      lines.position.copy(mesh.position);
+      lines.quaternion.copy(mesh.quaternion);
+      lines.scale.copy(mesh.scale);
+      mesh.parent?.add(lines);
+      mesh.parent?.remove(mesh);
+    });
+    return root;
+  }, [scene, isFlag, lineMat]);
+
+  // O reator fica no centro; cada sistema é um nó dentro do casco, ligado a ele por um duto de energia.
+  const REACTOR = useMemo(() => new THREE.Vector3(0, 0, -0.04), []);
+  const links = useMemo(
+    () =>
+      hotspots.map((h) => {
+        const to = new THREE.Vector3(h.position[0], h.position[1] * 0.35, h.position[2]);
+        const geo = new THREE.BufferGeometry().setFromPoints([REACTOR, to]);
+        const mat = new THREE.LineBasicMaterial({ color: h.color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
+        const line = new THREE.Line(geo, mat);
+        line.renderOrder = 20;
+        return { to, line, mat };
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hotspots.map((h) => h.position.join(',') + h.color).join('|'), REACTOR]
+  );
 
   const base = useMemo(() => {
     const probe = scene.clone(true);
@@ -212,12 +263,12 @@ export default function CapitalShip({ spec, motion, children, hotspots = [] }: P
   useFrame((state, delta) => {
     const g = rig.current;
     if (!g) return;
-    const { arrive, orbit, pointer, compact, active } = motion.current;
+    const { arrive, orbit, pointer, compact, active, xray, online } = motion.current;
     const a = arrive[spec.key];
     // Só o modelo some antes da chegada: o grupo e as luzes ficam na cena para o renderer
     // compilar os shaders uma vez só (a contagem de luzes faz parte do programa).
     const shown = a > 0.001;
-    if (modelRef.current) modelRef.current.visible = shown;
+    if (modelRef.current) modelRef.current.visible = shown && sm.current.xray < 0.55;
 
     const t = state.clock.elapsedTime;
     const s = sm.current;
@@ -263,7 +314,7 @@ export default function CapitalShip({ spec, motion, children, hotspots = [] }: P
     // Modo de batalha (armas ativas): toda a frota dispara. A capitânia em rajadas duplas, as escoltas mais espaçadas.
     const w = weapons.current;
     const turrets = model.turrets;
-    if (active === 1 && a > 0.98 && t >= w.next) {
+    if (WEAPONS_FIRE && active === 1 && a > 0.98 && t >= w.next) {
       const ti = w.turret % turrets.length;
       w.turret += 1;
       const tp = turrets[ti];
@@ -325,9 +376,42 @@ export default function CapitalShip({ spec, motion, children, hotspots = [] }: P
 
     if (!isFlag) return;
 
+    // Raio-X: o casco vira linhas, o reator e os nós dos sistemas acendem conforme são energizados.
+    s.xray = damp(s.xray, a > 0.98 ? xray : 0, 4, delta);
+    s.online = damp(s.online, online, 4, delta);
+    const xk = smooth(0.25, 0.8, s.xray);
+    lineMat.opacity = xk * (0.085 + Math.sin(t * 9) * 0.008);
+    if (wireRef.current) wireRef.current.visible = s.xray > 0.02;
+    if (innerRef.current) innerRef.current.visible = xk > 0.02;
+    if (reactorRef.current) {
+      reactorRef.current.scale.setScalar((0.8 + Math.sin(t * 4) * 0.12) * xk);
+      (reactorRef.current.material as THREE.MeshBasicMaterial).opacity = xk;
+    }
+    if (reactorLight.current) reactorLight.current.intensity = xk * (1.6 + Math.sin(t * 4) * 0.4);
+    links.forEach((link, i) => {
+      const power = THREE.MathUtils.clamp(s.online - i, 0, 1);
+      link.mat.opacity = xk * (0.12 + power * 0.7);
+      const node = nodeRefs.current[i];
+      if (node) {
+        node.scale.setScalar((0.55 + power * 0.45 + (active === i ? 0.25 : 0)) * (1 + Math.sin(t * 5 + i) * 0.08 * power));
+        (node.material as THREE.MeshBasicMaterial).opacity = xk * (0.18 + power * 0.82);
+      }
+      // Dois pulsos de energia correm do reator até o nó.
+      for (let k = 0; k < 2; k++) {
+        const pulse = pulseRefs.current[i * 2 + k];
+        if (!pulse) continue;
+        const u = (t * 0.55 + k * 0.5 + i * 0.17) % 1;
+        pulse.visible = power > 0.05 && xk > 0.2;
+        pulse.position.lerpVectors(REACTOR, link.to, u);
+        pulse.scale.setScalar(Math.sin(u * Math.PI) * power);
+      }
+    });
+
     // Luzes: ponte/cabine, motores e pontos quentes por sistema (apagadas até a nave chegar).
+    // No fim do scroll, com tudo energizado e o casco de volta, os motores ligam.
+    s.boost = damp(s.boost, orbit > 0.94 ? 1 : 0, 3, delta);
     if (bridgeRef.current) bridgeRef.current.intensity = shown ? 0.9 + Math.sin(t * 1.9) * 0.3 : 0;
-    if (engineRef.current) engineRef.current.intensity = shown ? (0.84 + Math.sin(t * 2.5) * 0.16) * 2.4 : 0;
+    if (engineRef.current) engineRef.current.intensity = shown ? (0.84 + Math.sin(t * 2.5) * 0.16) * (2.4 + s.boost * 9) : 0;
     hotRefs.current.forEach((l, i) => {
       if (!l) return;
       const target = active === i ? 2.6 + Math.sin(t * 5 + i) * 0.6 : 0;
@@ -359,6 +443,39 @@ export default function CapitalShip({ spec, motion, children, hotspots = [] }: P
           <primitive object={object} />
         </Center>
       </group>
+
+      {/* Raio-X: planta em linhas, reator e sistemas internos */}
+      {wire && (
+        <group ref={wireRef} scale={base} visible={false}>
+          <Center>
+            <primitive object={wire} />
+          </Center>
+        </group>
+      )}
+      {isFlag && (
+        <group ref={innerRef} visible={false}>
+          <mesh ref={reactorRef} position={REACTOR} renderOrder={21}>
+            <sphereGeometry args={[0.026, 20, 20]} />
+            <meshBasicMaterial color="#ffffff" transparent opacity={0} blending={THREE.AdditiveBlending} depthWrite={false} depthTest={false} />
+          </mesh>
+          <pointLight ref={reactorLight} position={REACTOR} color={model.bolt} intensity={0} distance={1.2} decay={2} />
+          {links.map((link, i) => (
+            <group key={i}>
+              <primitive object={link.line} />
+              <mesh ref={(el) => (nodeRefs.current[i] = el)} position={link.to} renderOrder={21}>
+                <boxGeometry args={[0.032, 0.032, 0.032]} />
+                <meshBasicMaterial color={hotspots[i].color} transparent opacity={0} blending={THREE.AdditiveBlending} depthWrite={false} depthTest={false} />
+              </mesh>
+              {[0, 1].map((k) => (
+                <mesh key={k} ref={(el) => (pulseRefs.current[i * 2 + k] = el)} visible={false} renderOrder={22}>
+                  <sphereGeometry args={[0.009, 10, 10]} />
+                  <meshBasicMaterial color="#ffffff" transparent opacity={0.95} blending={THREE.AdditiveBlending} depthWrite={false} depthTest={false} />
+                </mesh>
+              ))}
+            </group>
+          ))}
+        </group>
+      )}
 
       {/* Marcadores presos ao casco */}
       {children}

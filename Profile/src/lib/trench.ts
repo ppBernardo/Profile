@@ -16,8 +16,17 @@ export interface TrenchState {
   py: number;
 }
 
-/** Avanço dentro de uma missão: dispara até o portal e depois quase para (tempo lento). */
-export const ease = (f: number) => 0.74 * (1 - Math.pow(1 - Math.min(f / CROSS, 1), 3)) + 0.26 * f;
+/** Fração da missão gasta na arrancada entre um portal e o próximo. */
+const RUSH = 0.48;
+
+const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+
+/**
+ * Avanço dentro de uma missão: acelera e freia em curva suave até o portal e depois segue
+ * devagar (tempo lento). Sem tranco: a velocidade no começo e no fim da arrancada é a mesma
+ * do trecho lento.
+ */
+export const ease = (f: number) => 0.74 * smoother(Math.min(f / RUSH, 1)) + 0.26 * f;
 
 /** Distância total percorrida na trincheira para um dado `u`. */
 export function travelOf(u: number, n: number) {

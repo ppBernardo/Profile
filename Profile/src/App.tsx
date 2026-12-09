@@ -10,7 +10,7 @@ import { setLenis } from './lib/scroll';
 import Grain from './components/Grain';
 import LoadingScreen from './components/LoadingScreen';
 import Navigation from './components/Navigation';
-import HeroSection from './components/HeroSection';
+import CrawlHero from './components/CrawlHero';
 import AboutSection from './components/AboutSection';
 import CommitsSection from './components/CommitsSection';
 import MissionSection from './components/MissionSection';
@@ -103,7 +103,7 @@ function Shell() {
             <StoryRail />
             {/* Entre as seções, pontes que abrem para o céu único e anunciam o próximo capítulo. */}
             <main className="relative">
-              <HeroSection ready={ready} />
+              <CrawlHero ready={ready} />
               <SectionSeam to="sobre" />
               <AboutSection />
               <SectionSeam to="commits" />

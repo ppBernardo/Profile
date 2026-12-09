@@ -4,8 +4,8 @@ import { Html, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Mascot, { type Pose } from './Mascot';
-import CapitalShip, { fleetShips, type ArriveKey, type FleetMotion } from './StarDestroyer';
+import type { Pose } from './Mascot';
+import CapitalShip, { fleetShips, smooth, type ArriveKey, type FleetMotion } from './StarDestroyer';
 import FighterWing from './TieWing';
 import { useSide } from '../context/SideContext';
 import { useLang } from '../i18n/LangContext';
@@ -83,7 +83,9 @@ export default function FleetSection() {
   const fxRef = useRef<HTMLCanvasElement>(null);
   const starsRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const motion = useRef<FleetMotion>({ arrive: freshArrive(), orbit: 0, pointer: { x: 0, y: 0 }, compact: false, active: 0, tieBoost: 0 });
+  const motion = useRef<FleetMotion>({ arrive: freshArrive(), orbit: 0, pointer: { x: 0, y: 0 }, compact: false, active: 0, tieBoost: 0, xray: 0, online: 0 });
+  const xrayRef = useRef<HTMLParagraphElement>(null);
+  const scrolledIdx = useRef(-1);
   const played = useRef(false);
   const linkRef = useRef<SVGPathElement>(null);
   const linkDotRef = useRef<SVGCircleElement>(null);
@@ -100,8 +102,8 @@ export default function FleetSection() {
   const [entered, setEntered] = useState(false);
   const [hud, setHud] = useState(false);
   const [active, setActive] = useState(0);
-  const [say, setSay] = useState<string | null>(null);
-  const [pose, setPose] = useState<Pose>('idle');
+  const [, setSay] = useState<string | null>(null);
+  const [, setPose] = useState<Pose>('idle');
 
   const { config } = useSide();
   const { t, lang } = useLang();
@@ -113,6 +115,8 @@ export default function FleetSection() {
   cfgRef.current = config;
   const tRef = useRef(t);
   tRef.current = t;
+  const countRef = useRef(systems.length);
+  countRef.current = systems.length;
 
   // Layout estreito: a nave fica menor e centralizada acima do painel.
   useEffect(() => {
@@ -161,12 +165,30 @@ export default function FleetSection() {
         ScrollTrigger.create({
           trigger: section,
           start: 'top top',
-          end: '+=100%',
+          end: '+=240%',
           pin: true,
           scrub: 0.8,
           invalidateOnRefresh: true,
           onUpdate: (self) => {
             motion.current.orbit = reduced ? 0 : self.progress;
+            if (reduced) return;
+            // Raio-X: o casco vira planta, os sistemas energizam um a um, e no fim a nave volta a ficar sólida.
+            const p = self.progress;
+            const n = countRef.current;
+            const feed = THREE.MathUtils.clamp((p - 0.2) / 0.64, 0, 1);
+            motion.current.xray = smooth(0.05, 0.18, p) * (1 - smooth(0.9, 0.97, p));
+            motion.current.online = feed * n;
+            const lit = Math.min(n, Math.floor(feed * n + 0.001) + (feed > 0 ? 1 : 0));
+            if (xrayRef.current) {
+              xrayRef.current.style.opacity = String(motion.current.xray);
+              xrayRef.current.textContent = tRef.current('fleet.xray', { n: Math.min(n, lit), total: n });
+            }
+            // O painel acompanha o sistema que está sendo energizado.
+            const idx = Math.min(n - 1, Math.floor(feed * n));
+            if (p > 0.2 && p < 0.9 && idx !== scrolledIdx.current) {
+              scrolledIdx.current = idx;
+              setActive(idx);
+            }
           },
         });
         return () => {
@@ -312,6 +334,13 @@ export default function FleetSection() {
     const panel = panelRef.current;
     if (!panel) return;
     gsap.to(panel, { opacity: hud ? 1 : 0, y: hud ? 0 : 24, duration: 0.6, ease: 'power3.out', overwrite: true });
+    // No celular não há scroll preso: o raio-X liga sozinho depois da chegada e os sistemas energizam em sequência.
+    if (!hud || !motion.current.compact || prefersReducedMotion()) return;
+    const tweens = [
+      gsap.to(motion.current, { xray: 1, duration: 1.4, delay: 0.8, ease: 'power2.inOut' }),
+      gsap.to(motion.current, { online: countRef.current, duration: 5, delay: 2, ease: 'none' }),
+    ];
+    return () => tweens.forEach((tw) => tw.kill());
   }, [hud]);
 
   // Troca de sistema: a capitânia reenquadra, o painel faz um "whip", a carga conta, a varredura digita.
@@ -368,13 +397,8 @@ export default function FleetSection() {
       );
     }
 
-    // Armas: a frota inteira entra em modo de batalha — alerta vermelho e o oficial avisa.
-    if (alertRef.current) gsap.to(alertRef.current, { opacity: active === 1 ? 1 : 0, duration: 0.5, overwrite: true });
-    if (active === 1) {
-      speak(t('fleet.battle'), 2400);
-      setPose('salute');
-      window.setTimeout(() => setPose('idle'), 1800);
-    }
+    // O sistema de back-end não dispara mais o modo de batalha: o alerta vermelho fica sempre apagado.
+    if (alertRef.current) gsap.set(alertRef.current, { opacity: 0 });
 
     // Hangar: a ala de TIEs faz uma passagem rápida (lançamento).
     if (active === 2) {
@@ -561,6 +585,7 @@ export default function FleetSection() {
         {near && !ready && (
           <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.3em] text-sith-faint">{t('fleet.syncing')}</p>
         )}
+        <p ref={xrayRef} aria-hidden className="mt-4 font-mono text-[10px] uppercase tracking-[0.3em] text-sith-crimson opacity-0" />
       </div>
 
       {/* Telemetria */}
@@ -572,11 +597,6 @@ export default function FleetSection() {
         aria-live="polite"
         aria-label={t('fleet.panelAria')}
       >
-        {/* Oficial de ponte (mobile): apoiado no painel */}
-        <div className="pointer-events-none absolute -top-14 right-3 md:hidden">
-          <Mascot pose={pose} facing="left" scale={2.6} say={say} />
-        </div>
-
         {/* Abas (mobile) */}
         <div className="flex border-b border-sith-ink/10 md:hidden">
           {systems.map((s, i) => (
@@ -639,10 +659,6 @@ export default function FleetSection() {
         </div>
       </div>
 
-      {/* Oficial de ponte (desktop) */}
-      <div className="pointer-events-none absolute bottom-[9%] left-[7vw] z-20 hidden md:block lg:left-[9vw]">
-        <Mascot pose={pose} facing="right" scale={3.5} say={say} />
-      </div>
     </section>
   );
 }

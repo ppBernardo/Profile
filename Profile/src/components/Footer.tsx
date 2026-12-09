@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import Mascot, { type Pose } from './Mascot';
+import type { Pose } from './Mascot';
 import { useWhipIn } from '../hooks/useWhipIn';
 import { useSide } from '../context/SideContext';
 import { useLang } from '../i18n/LangContext';
@@ -8,8 +8,8 @@ import { PROFILE } from '../data/profile';
 export default function Footer() {
   const { config, switchSide } = useSide();
   const { t, profile } = useLang();
-  const [pose, setPose] = useState<Pose>('idle');
-  const [say, setSay] = useState<string | null>(null);
+  const [, setPose] = useState<Pose>('idle');
+  const [, setSay] = useState<string | null>(null);
   const ref = useWhipIn<HTMLDivElement>({
     start: 'top 85%',
     onEnter: () => {
@@ -33,9 +33,6 @@ export default function Footer() {
 
       <div ref={ref} className="relative mx-auto max-w-6xl px-5 text-center sm:px-8">
         <div className="relative inline-block">
-          <div className="absolute bottom-full left-[6%] translate-y-[8px] sm:left-[9%] sm:translate-y-[18px]">
-            <Mascot pose={pose} facing="right" scale={4} say={say} />
-          </div>
           <p
             data-reveal
             className="select-none font-display text-[clamp(64px,17vw,230px)] font-light leading-[0.9] tracking-[-0.03em] text-sith-ink"

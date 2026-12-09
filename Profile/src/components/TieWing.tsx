@@ -88,7 +88,9 @@ export default function FighterWing({ motion, model, flagship }: Props) {
     if (bodiesRoot.current) bodiesRoot.current.visible = shown;
     const t = state.clock.elapsedTime;
     const { damp } = THREE.MathUtils;
-    const wb = (battle.current = damp(battle.current, active === 1 ? 1 : 0, 3, delta));
+    // Modo de batalha desligado: os caças não aceleram nem atiram quando o sistema de back-end é selecionado.
+    void active;
+    const wb = (battle.current = damp(battle.current, 0, 3, delta));
 
     if (!shown) {
       engines.current.forEach((l) => {

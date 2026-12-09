@@ -47,6 +47,8 @@ interface Flight {
   speed: number;
   /** Quanto a câmera subiu da trincheira (final da defesa). */
   lift: number;
+  /** Progresso do encerramento (u - n - 1), no ritmo do scroll. */
+  p: number;
   /** Ponteiro suavizado: a câmera e as naves nunca pulam com o mouse. */
   px: number;
   py: number;
@@ -165,7 +167,7 @@ function Trench({ accent, laser, count, flight, compact, attack, children }: { a
   useFrame((s) => {
     const { u, travel, speed } = flight.current;
     const t = s.clock.elapsedTime;
-    const p = u - (count + 1); // progresso do encerramento
+    const p = flight.current.p; // progresso do encerramento
     const g = root.current;
     if (!g) return;
     g.visible = u > 0.88 && p < CUT;
@@ -400,7 +402,7 @@ interface Pose {
  * ponteiro e serpenteia sozinho; os alas seguem o líder com atraso, como numa formação de
  * verdade. A inclinação vem da velocidade lateral real, então toda curva começa e termina suave.
  */
-function Squadron({ model, flight, count, compact, attack }: { model: FighterModel; flight: MutableRefObject<Flight>; count: number; compact: boolean; attack: boolean }) {
+function Squadron({ model, flight, compact, attack }: { model: FighterModel; flight: MutableRefObject<Flight>; compact: boolean; attack: boolean }) {
   const { scene } = useGLTF(model.url);
   const parts = useMemo(() => bake(model.url, scene, model.fix, true), [model, scene]);
   const fleet = useRef<FleetHandle>(null);
@@ -415,7 +417,7 @@ function Squadron({ model, flight, count, compact, attack }: { model: FighterMod
     const d = THREE.MathUtils.clamp(dt, 1 / 240, 0.05);
     const t = s.clock.elapsedTime;
     const f = flight.current;
-    const p = f.u - (count + 1);
+    const p = f.p;
     const reach = compact ? 0.5 : 1.4;
     // Ataque: depois de soltar os torpedos, sobe e sai da trincheira. Defesa: sobe junto com a câmera.
     const climb = attack ? smooth(clamp01((p - 0.1) / 0.26)) : f.lift / 3.2;
@@ -584,7 +586,7 @@ function Prey({ model, count, flight, compact }: { model: FighterModel; count: n
 }
 
 /** Defesa, final: a estação vista do espaço; o superlaser carrega e dispara na direção da câmera. */
-function Superlaser({ count, flight, compact }: { count: number; flight: MutableRefObject<Flight>; compact: boolean }) {
+function Superlaser({ flight, compact }: { flight: MutableRefObject<Flight>; compact: boolean }) {
   const root = useRef<THREE.Group>(null);
   const focus = useRef<THREE.Mesh>(null);
   const beam = useRef<THREE.Mesh>(null);
@@ -613,7 +615,7 @@ function Superlaser({ count, flight, compact }: { count: number; flight: Mutable
   useFrame((s) => {
     const g = root.current;
     if (!g) return;
-    const p = flight.current.u - (count + 1);
+    const p = flight.current.p;
     g.visible = p >= CUT && p < burstAt(false) + 0.03;
     if (!g.visible) return;
     const t = s.clock.elapsedTime;
@@ -661,7 +663,7 @@ function Superlaser({ count, flight, compact }: { count: number; flight: Mutable
         <meshBasicMaterial color="#eaffe4" toneMapped={false} fog={false} />
       </mesh>
       <mesh ref={beam} visible={false}>
-        <cylinderGeometry args={[1, 1, 1, 14, 1, true]} />
+        <cylinderGeometry args={[1, 1, 1, 48, 1, true]} />
         <meshBasicMaterial color={SUPERLASER} transparent opacity={0.9} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} fog={false} side={THREE.DoubleSide} />
       </mesh>
       <pointLight ref={light} position={focusPos} intensity={0} distance={30} color={SUPERLASER} />
@@ -747,7 +749,7 @@ function textPoints(lines: string[], n: number, width: number) {
 }
 
 /** Final: a estação vira partículas, que explodem e se reorganizam no texto de encerramento. */
-function Aftermath({ accent, lines, count, flight, compact, attack }: { accent: string; lines: string[]; count: number; flight: MutableRefObject<Flight>; compact: boolean; attack: boolean }) {
+function Aftermath({ accent, lines, flight, compact, attack }: { accent: string; lines: string[]; flight: MutableRefObject<Flight>; compact: boolean; attack: boolean }) {
   const N = compact ? 3200 : 5200;
   const points = useRef<THREE.Points>(null);
   const viewport = useThree((s) => s.viewport);
@@ -797,7 +799,7 @@ function Aftermath({ accent, lines, count, flight, compact, attack }: { accent: 
   useFrame((s) => {
     const pts = points.current;
     if (!pts) return;
-    const p = flight.current.u - (count + 1);
+    const p = flight.current.p;
     const start = burstAt(attack);
     pts.visible = p >= start;
     if (!pts.visible) return;
@@ -874,7 +876,8 @@ function Rig({ count, state, flight, fade, flash, compact, attack }: RigProps) {
     f.travel = travel;
     f.speed = damp(f.speed, clamp01(raw / 110), 6, d);
 
-    const p = f.u - (count + 1);
+    f.p = f.u - (count + 1);
+    const p = f.p;
     const cam = s.camera as THREE.PerspectiveCamera;
     const after = p >= CUT;
     // Defesa: antes do corte a câmera sobe da trincheira, olhando para o céu.
@@ -924,7 +927,7 @@ interface Props {
 }
 
 export default function TrenchScene({ accent, model, enemy, attack, count, lines, state, fade, flash, compact, active }: Props) {
-  const flight = useRef<Flight>({ u: 0, travel: 0, speed: 0, lift: 0, px: 0, py: 0 });
+  const flight = useRef<Flight>({ u: 0, travel: 0, speed: 0, lift: 0, p: -1, px: 0, py: 0 });
   // Resolução adaptativa: começa nítida e baixa sozinha se o aparelho não segurar a taxa de quadros.
   const top = compact ? 1.25 : 1.5;
   const [dpr, setDpr] = useState(top);
@@ -948,10 +951,10 @@ export default function TrenchScene({ accent, model, enemy, attack, count, lines
         <Suspense fallback={null}>{attack ? <Interceptors model={enemy} /> : <Prey model={enemy} count={count} flight={flight} compact={compact} />}</Suspense>
       </Trench>
       <Suspense fallback={null}>
-        <Squadron model={model} flight={flight} count={count} compact={compact} attack={attack} />
+        <Squadron model={model} flight={flight} compact={compact} attack={attack} />
       </Suspense>
-      {!attack && <Superlaser count={count} flight={flight} compact={compact} />}
-      <Aftermath accent={accent} lines={lines} count={count} flight={flight} compact={compact} attack={attack} />
+      {!attack && <Superlaser flight={flight} compact={compact} />}
+      <Aftermath accent={accent} lines={lines} flight={flight} compact={compact} attack={attack} />
     </Canvas>
   );
 }

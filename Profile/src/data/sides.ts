@@ -81,7 +81,9 @@ export interface SideConfig {
 const TIE: FighterModel = {
   url: MODEL_URLS.tie,
   name: 'TIE Fighter',
-  fix: [0, 0, Math.PI],
+  // O arquivo do modelo vem inclinado uns 20° em todos os eixos. Esta rotação desfaz a inclinação:
+  // asas na vertical, frente em +Z.
+  fix: [0.2133, 0.1009, -0.3293],
   cannons: [
     [-0.42, -0.2, 0.55],
     [0.42, -0.2, 0.55],

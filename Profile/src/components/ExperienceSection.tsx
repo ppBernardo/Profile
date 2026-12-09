@@ -14,7 +14,10 @@ gsap.registerPlugin(ScrollTrigger);
 const TrenchScene = lazy(() => import('./TrenchScene'));
 
 /** Quanto de scroll cada missão ocupa, em % da altura da tela (menos = troca mais rápida). */
-const STEP = 60;
+const STEP = 50;
+
+/** Curva das viagens automáticas (clique num ano, setas, ímã): sai e chega devagar. */
+const glide = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 type T = (k: string, v?: Record<string, string | number>) => string;
 
@@ -92,6 +95,10 @@ export default function ExperienceSection() {
   const state = useRef<TrenchState>({ u: 0, px: 0, py: 0 });
   const [active, setActive] = useState(-1);
   const [locked, setLocked] = useState(false);
+  // Último painel aberto: continua na tela, apagando, enquanto a nave voa para o próximo.
+  const [card, setCard] = useState(-1);
+  // Até quando uma viagem automática está em curso: o ímã não interfere nesse intervalo.
+  const travelUntil = useRef(0);
   const [inView, setInView] = useState(false);
   const [near, setNear] = useState(false);
   const [compact, setCompact] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1024);
@@ -153,6 +160,10 @@ export default function ExperienceSection() {
     return () => st.kill();
   }, [n, reduced, lang]);
 
+  useEffect(() => {
+    if (locked && active >= 0 && active < n) setCard(active);
+  }, [locked, active, n]);
+
   /** Pontos de parada: cada missão com o painel aberto e, por último, o encerramento. */
   const stopOf = useCallback((i: number) => (i >= n ? n + 1.96 : i + 1 + STOP), [n]);
 
@@ -163,32 +174,40 @@ export default function ExperienceSection() {
       const top = root.getBoundingClientRect().top + window.scrollY;
       const span = root.offsetHeight - window.innerHeight;
       const y = top + (u / (n + 2)) * span;
+      travelUntil.current = performance.now() + duration * 1000 + 80;
       const lenis = getLenis();
-      if (lenis) lenis.scrollTo(y, { duration });
+      if (lenis) lenis.scrollTo(y, { duration, easing: glide });
       else window.scrollTo({ top: y, behavior: 'smooth' });
     },
     [n]
   );
 
   /** Pula para a missão i (i = n é o encerramento). */
-  const goTo = useCallback((i: number) => scrollToU(stopOf(Math.max(0, Math.min(n, i))), i >= n ? 2.4 : 1.1), [n, scrollToU, stopOf]);
+  const goTo = useCallback((i: number) => scrollToU(stopOf(Math.max(0, Math.min(n, i))), i >= n ? 2.4 : 1.5), [n, scrollToU, stopOf]);
 
   // Ímã: quando o scroll para no meio de um trecho, desliza sozinho até a parada mais próxima.
   useEffect(() => {
     if (reduced) return;
     let timer: number | undefined;
     const settle = () => {
+      // A curva suave começa devagar: sem esta espera o ímã acharia que o scroll parou e puxaria de volta.
+      const wait = travelUntil.current - performance.now();
+      if (wait > 0) {
+        timer = window.setTimeout(settle, wait + 20);
+        return;
+      }
       const u = state.current.u;
       // No mergulho não puxa: deixa entrar e sair da seção livremente.
       if (u < 0.55) return;
       let best = 0;
       for (let i = 1; i <= n; i++) if (Math.abs(stopOf(i) - u) < Math.abs(stopOf(best) - u)) best = i;
       const dist = Math.abs(stopOf(best) - u);
-      if (dist > 0.04 && dist < 0.6) scrollToU(stopOf(best), 0.7);
+      // Quanto mais longe da parada, mais tempo para chegar: nunca dá um puxão.
+      if (dist > 0.04 && dist < 0.6) scrollToU(stopOf(best), 0.7 + dist * 1.1);
     };
     const onScroll = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(settle, 170);
+      timer = window.setTimeout(settle, 130);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
@@ -276,11 +295,11 @@ export default function ExperienceSection() {
         </div>
 
         {/* Painel da missão, quando a nave chega */}
-        {exp && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-[76px] sm:px-8 sm:pb-24 lg:inset-y-0 lg:left-[5vw] lg:right-auto lg:flex lg:w-[min(36vw,520px)] lg:items-center lg:px-0 lg:pb-0">
-            <article key={active} className="panel-in panel pointer-events-auto relative max-h-[50vh] overflow-y-auto p-5 backdrop-blur-md sm:p-7 lg:max-h-[78vh]">
+        {card >= 0 && card < n && (
+          <div className={`pointer-events-none absolute inset-x-0 bottom-0 transition-[opacity,transform] duration-500 ease-out ${exp ? 'opacity-100' : '-translate-x-4 opacity-0'} px-4 pb-[76px] sm:px-8 sm:pb-24 lg:inset-y-0 lg:left-[5vw] lg:right-auto lg:flex lg:w-[min(36vw,520px)] lg:items-center lg:px-0 lg:pb-0`}>
+            <article key={card} className={`panel-in panel relative ${exp ? 'pointer-events-auto' : ''} max-h-[50vh] overflow-y-auto p-5 backdrop-blur-md sm:p-7 lg:max-h-[78vh]`}>
               <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sith-crimson to-transparent" />
-              <MissionCard exp={exp} i={active} total={n} t={t} />
+              <MissionCard exp={chapters[card]} i={card} total={n} t={t} />
             </article>
           </div>
         )}
