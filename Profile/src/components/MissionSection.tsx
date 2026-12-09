@@ -32,8 +32,9 @@ function PhoneScreens({ step, ui }: { step: number; ui: MissionCopy['ui'] }) {
     <>
       {/* 0 · início */}
       <Screen on={step === 0}>
-        <p className="pop-in font-display text-3xl font-medium text-sith-ink">
-          Ether<span className="text-sith-crimson">.</span>
+        <p className="pop-in flex items-center gap-2.5 font-display text-3xl font-medium text-sith-ink">
+          <img src="/projects/ether-icon.png" alt="" width={30} height={30} className="h-[30px] w-[30px]" />
+          Ether
         </p>
         <div className="push-drop mt-5 rounded-2xl bg-gradient-to-br from-sith-crimson to-sith-blood p-4 shadow-glow" style={{ animationDelay: '0.15s' }}>
           <Label className="text-white/80">{ui.account}</Label>
@@ -154,7 +155,9 @@ function PhoneScreens({ step, ui }: { step: number; ui: MissionCopy['ui'] }) {
       <Screen on={step === 5}>
         <div className="m-auto grid grid-cols-2 gap-x-6 gap-y-7">
           <div className="pop-in flex flex-col items-center gap-2">
-            <span className="flex h-[68px] w-[68px] items-center justify-center rounded-[20px] bg-gradient-to-br from-sith-crimson to-sith-blood font-display text-4xl font-medium text-white shadow-glow">E</span>
+            <span className="flex h-[68px] w-[68px] items-center justify-center rounded-[20px] bg-white shadow-[0_0_22px_rgb(255_255_255/0.35)]">
+              <img src="/projects/ether-icon.png" alt="" width={46} height={46} className="h-[46px] w-[46px]" />
+            </span>
             <Label className="text-sith-ink">Ether</Label>
           </div>
           {[0, 1, 2].map((i) => (

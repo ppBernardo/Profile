@@ -1,34 +1,106 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Calendar, MapPin } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Calendar, MapPin } from 'lucide-react';
 import { useLang } from '../i18n/LangContext';
 import { useSide } from '../context/SideContext';
-import { prefersReducedMotion } from '../lib/scroll';
-import type { JourneyState } from './JourneyScene';
+import { SIDES } from '../data/sides';
+import { getLenis, prefersReducedMotion } from '../lib/scroll';
+import { CROSS, STOP, type TrenchState } from '../lib/trench';
+import type { Experience } from '../data/profile';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const JourneyScene = lazy(() => import('./JourneyScene'));
+const TrenchScene = lazy(() => import('./TrenchScene'));
+
+/** Quanto de scroll cada missão ocupa, em % da altura da tela (menos = troca mais rápida). */
+const STEP = 60;
+
+type T = (k: string, v?: Record<string, string | number>) => string;
+
+function MissionCard({ exp, i, total, t }: { exp: Experience; i: number; total: number; t: T }) {
+  return (
+    <>
+      <div data-in className="flex flex-wrap items-center justify-between gap-3 font-mono text-[9px] uppercase tracking-[0.3em]">
+        <span className="text-sith-faint">
+          {t('exp.mission', { n: String(i + 1).padStart(2, '0') })} / {String(total).padStart(2, '0')}
+        </span>
+        {exp.current && (
+          <span className="flex items-center gap-1.5 text-sith-crimson">
+            <span className="blink-dot inline-block h-1.5 w-1.5 rounded-full bg-sith-crimson" />
+            {t('exp.current')}
+          </span>
+        )}
+      </div>
+      <p data-in className="mt-3 font-display text-5xl font-light leading-none tracking-tight text-sith-crimson text-glow-crimson sm:text-6xl">
+        {exp.year}
+      </p>
+      <h3 data-in className="mt-3 font-display text-3xl font-medium leading-tight text-sith-ink sm:text-[34px]">
+        {exp.company}
+      </h3>
+      <p data-in className="mt-1 font-mono text-[11px] uppercase tracking-[0.2em] text-sith-crimson/80">
+        {exp.role}
+      </p>
+      <div data-in className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10px] uppercase tracking-[0.16em] text-sith-faint">
+        <span>{exp.period}</span>
+        <span className="flex items-center gap-1">
+          <MapPin size={11} /> {exp.location}
+        </span>
+        <span className="flex items-center gap-1">
+          <Calendar size={11} /> {exp.duration}
+        </span>
+      </div>
+      <p data-in className="mt-4 text-[13px] leading-relaxed text-sith-muted">
+        {exp.summary}
+      </p>
+      {exp.highlights && (
+        <ul data-in className="mt-3 space-y-1.5">
+          {exp.highlights.map((h) => (
+            <li key={h} className="flex gap-2 text-[12px] leading-relaxed text-sith-muted">
+              <span className="mt-[7px] h-1 w-1 shrink-0 bg-sith-crimson" aria-hidden />
+              <span>{h}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div data-in className="mt-4 flex flex-wrap gap-1.5 border-t border-sith-line pt-3">
+        {exp.technologies.map((tech) => (
+          <span key={tech} className="border border-sith-line px-2 py-0.5 font-mono text-[10px] tracking-[0.1em] text-sith-muted">
+            {tech}
+          </span>
+        ))}
+      </div>
+    </>
+  );
+}
 
 /**
- * Registro de missões: a carreira contada como uma viagem, da primeira missão até a atual.
- * O caça do lado escolhido (TIE Fighter ou X-wing) fica grudado na tela (sticky) e voa do lado oposto a cada capítulo,
- * reagindo ao scroll e ao mouse, enquanto os capítulos passam por cima em rolagem normal.
+ * Campanhas, "corrida na trincheira": a carreira é o ataque à Estrela da Morte. A nave mergulha
+ * na estação, voa pela trincheira e cada missão é um portal luminoso; ao cruzá-lo o tempo
+ * desacelera e o painel abre como computador de mira. No fim, o torpedo entra no duto e a
+ * estação explode em partículas que formam o texto de encerramento.
  */
 export default function ExperienceSection() {
   const { t, experiences, lang } = useLang();
   const { config } = useSide();
+  // Resistência ataca a estação; o Império a defende.
+  const attack = config.id === 'rebel';
   const rootRef = useRef<HTMLElement>(null);
-  const lineRef = useRef<HTMLSpanElement>(null);
-  const state = useRef<JourneyState>({ side: 0, progress: 0, velocity: 0, px: 0, py: 0 });
-  const [active, setActive] = useState(false);
-  const [current, setCurrent] = useState(-1);
+  const fadeRef = useRef<HTMLDivElement>(null);
+  const flashRef = useRef<HTMLDivElement>(null);
+  const rangeRef = useRef<HTMLSpanElement>(null);
+  const state = useRef<TrenchState>({ u: 0, px: 0, py: 0 });
+  const [active, setActive] = useState(-1);
+  const [locked, setLocked] = useState(false);
+  const [inView, setInView] = useState(false);
+  const [near, setNear] = useState(false);
   const [compact, setCompact] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1024);
   const reduced = prefersReducedMotion();
 
-  // A história é contada na ordem em que aconteceu: da primeira missão até a atual.
+  // A história em ordem cronológica: da primeira missão até a atual.
   const chapters = useMemo(() => [...experiences].reverse(), [experiences]);
+  const n = chapters.length;
+  const lines = useMemo(() => [t('exp.nextA'), t('exp.nextB')], [t]);
 
   useEffect(() => {
     const onResize = () => setCompact(window.innerWidth < 1024);
@@ -36,13 +108,19 @@ export default function ExperienceSection() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  // A cena 3D só renderiza quadros enquanto a seção está perto da tela.
+  // O modelo é pesado: só começa a baixar quando a seção se aproxima; só anima quando está na tela.
   useEffect(() => {
-    const el = rootRef.current!;
-    const io = new IntersectionObserver(([e]) => setActive(e.isIntersecting), { rootMargin: '150px 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+    const el = rootRef.current;
+    if (!el || reduced) return;
+    const view = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { rootMargin: '100px 0px' });
+    const load = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: '150% 0px' });
+    view.observe(el);
+    load.observe(el);
+    return () => {
+      view.disconnect();
+      load.disconnect();
+    };
+  }, [reduced]);
 
   useEffect(() => {
     if (reduced || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
@@ -55,273 +133,229 @@ export default function ExperienceSection() {
   }, [reduced]);
 
   useLayoutEffect(() => {
-    const root = rootRef.current!;
-    const ctx = gsap.context(() => {
-      const q = gsap.utils.selector(root);
+    const root = rootRef.current;
+    if (!root || reduced) return;
+    const st = ScrollTrigger.create({
+      trigger: root,
+      start: 'top top',
+      end: 'bottom bottom',
+      onUpdate: (self) => {
+        const u = Math.min(n + 1.999, self.progress * (n + 2));
+        state.current.u = u;
+        // -1 mergulho · 0…n-1 missões · n torpedo e explosão.
+        const idx = Math.floor(u) - 1;
+        setActive(idx);
+        // Painel abre quando a nave cruza o portal e o tempo desacelera.
+        setLocked(idx >= 0 && idx < n && u - Math.floor(u) >= CROSS * 0.92);
+        if (rangeRef.current) rangeRef.current.textContent = String(Math.max(0, Math.round((n + 1.1 - u) * 1450))).padStart(5, '0');
+      },
+    });
+    return () => st.kill();
+  }, [n, reduced, lang]);
 
-      // Progresso e velocidade do scroll alimentam a nave e a linha da rota.
-      ScrollTrigger.create({
-        trigger: root,
-        start: 'top bottom',
-        end: 'bottom top',
-        onUpdate: (self) => {
-          state.current.progress = self.progress;
-          state.current.velocity = reduced ? 0 : gsap.utils.clamp(-1, 1, self.getVelocity() / 2500);
-        },
-      });
-      ScrollTrigger.create({
-        trigger: q('[data-chapters]')[0],
-        start: 'top 60%',
-        end: 'bottom 60%',
-        onUpdate: (self) => {
-          if (lineRef.current) lineRef.current.style.transform = `scaleY(${self.progress})`;
-        },
-      });
+  /** Pontos de parada: cada missão com o painel aberto e, por último, o encerramento. */
+  const stopOf = useCallback((i: number) => (i >= n ? n + 1.96 : i + 1 + STOP), [n]);
 
-      // Cada capítulo, ao chegar ao meio da tela, chama a nave para o lado oposto.
-      q('[data-chapter]').forEach((el, i) => {
-        const side = i % 2 === 0 ? 1 : -1;
-        ScrollTrigger.create({
-          trigger: el,
-          start: 'top 62%',
-          end: 'bottom 62%',
-          onToggle: (self) => {
-            if (!self.isActive) return;
-            state.current.side = side;
-            setCurrent(i);
-          },
-        });
-      });
-      ScrollTrigger.create({
-        trigger: q('[data-intro]')[0],
-        start: 'top 62%',
-        end: 'bottom 62%',
-        onToggle: (self) => {
-          if (!self.isActive) return;
-          state.current.side = compact ? 0 : 1;
-          setCurrent(-1);
-        },
-      });
-      ScrollTrigger.create({
-        trigger: q('[data-outro]')[0],
-        start: 'top 62%',
-        end: 'bottom top',
-        onToggle: (self) => {
-          if (!self.isActive) return;
-          state.current.side = compact ? 0 : 1;
-          setCurrent(chapters.length);
-        },
-      });
+  const scrollToU = useCallback(
+    (u: number, duration = 1.1) => {
+      const root = rootRef.current;
+      if (!root) return;
+      const top = root.getBoundingClientRect().top + window.scrollY;
+      const span = root.offsetHeight - window.innerHeight;
+      const y = top + (u / (n + 2)) * span;
+      const lenis = getLenis();
+      if (lenis) lenis.scrollTo(y, { duration });
+      else window.scrollTo({ top: y, behavior: 'smooth' });
+    },
+    [n]
+  );
 
-      if (reduced) return;
+  /** Pula para a missão i (i = n é o encerramento). */
+  const goTo = useCallback((i: number) => scrollToU(stopOf(Math.max(0, Math.min(n, i))), i >= n ? 2.4 : 1.1), [n, scrollToU, stopOf]);
 
-      // Abertura: título sobe de dentro da máscara.
-      gsap.from(q('[data-intro-line] > span'), {
-        yPercent: 110,
-        duration: 1.2,
-        ease: 'expo.out',
-        stagger: 0.12,
-        scrollTrigger: { trigger: q('[data-intro]')[0], start: 'top 70%', once: true },
-      });
-      gsap.from(q('[data-intro-fade]'), {
-        y: 24,
-        autoAlpha: 0,
-        duration: 0.8,
-        ease: 'power3.out',
-        stagger: 0.1,
-        delay: 0.3,
-        scrollTrigger: { trigger: q('[data-intro]')[0], start: 'top 70%', once: true },
-      });
+  // Ímã: quando o scroll para no meio de um trecho, desliza sozinho até a parada mais próxima.
+  useEffect(() => {
+    if (reduced) return;
+    let timer: number | undefined;
+    const settle = () => {
+      const u = state.current.u;
+      // No mergulho não puxa: deixa entrar e sair da seção livremente.
+      if (u < 0.55) return;
+      let best = 0;
+      for (let i = 1; i <= n; i++) if (Math.abs(stopOf(i) - u) < Math.abs(stopOf(best) - u)) best = i;
+      const dist = Math.abs(stopOf(best) - u);
+      if (dist > 0.04 && dist < 0.6) scrollToU(stopOf(best), 0.7);
+    };
+    const onScroll = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(settle, 170);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.clearTimeout(timer);
+    };
+  }, [n, reduced, scrollToU, stopOf]);
 
-      q('[data-chapter]').forEach((el, i) => {
-        const dir = i % 2 === 0 ? -1 : 1;
-        // Ano gigante atravessa o capítulo em parallax.
-        gsap.fromTo(
-          el.querySelector('[data-year]'),
-          { yPercent: 35, xPercent: dir * 8 },
-          { yPercent: -35, xPercent: dir * -8, ease: 'none', scrollTrigger: { trigger: el, start: 'top bottom', end: 'bottom top', scrub: 0.6 } }
-        );
-        // Cartão abre como cortina vindo do lado e o conteúdo entra em cascata.
-        const tl = gsap.timeline({ scrollTrigger: { trigger: el, start: 'top 72%', once: true } });
-        tl.fromTo(
-          el.querySelector('[data-card]'),
-          { clipPath: dir < 0 ? 'inset(0% 100% 0% 0%)' : 'inset(0% 0% 0% 100%)', x: dir * 60 },
-          { clipPath: 'inset(0% 0% 0% 0%)', x: 0, duration: 1.1, ease: 'power4.out' }
-        )
-          .from(el.querySelectorAll('[data-in]'), { y: 26, autoAlpha: 0, duration: 0.6, ease: 'power3.out', stagger: 0.06 }, 0.3)
-          .from(el.querySelectorAll('[data-tech]'), { y: 12, autoAlpha: 0, scale: 0.85, duration: 0.4, ease: 'back.out(2)', stagger: 0.03 }, 0.7)
-          .from(el.querySelector('[data-node]'), { scale: 0, duration: 0.5, ease: 'back.out(3)' }, 0.1);
-      });
+  // Setas do teclado trocam de missão enquanto a seção está na tela.
+  useEffect(() => {
+    if (reduced || !inView) return;
+    const onKey = (e: KeyboardEvent) => {
+      const u = state.current.u;
+      if (u <= 0 || u >= n + 1.999) return;
+      const idx = Math.min(n, Math.floor(u) - 1);
+      if (e.key === 'ArrowRight') goTo(idx + 1);
+      else if (e.key === 'ArrowLeft') goTo(idx - 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [goTo, inView, n, reduced]);
 
-      gsap.from(q('[data-outro] > *'), {
-        y: 40,
-        autoAlpha: 0,
-        duration: 0.9,
-        ease: 'power3.out',
-        stagger: 0.12,
-        scrollTrigger: { trigger: q('[data-outro]')[0], start: 'top 75%', once: true },
-      });
-    }, root);
-    return () => ctx.revert();
-  }, [lang, reduced, compact, chapters.length]);
+  // Movimento reduzido: a mesma história, como lista estática.
+  if (reduced) {
+    return (
+      <section ref={rootRef} id="campanhas" className="relative bg-sith-void py-28">
+        <div className="mx-auto max-w-3xl px-5 sm:px-8">
+          <p className="eyebrow !text-sith-crimson">{t('exp.eyebrow')}</p>
+          <h2 className="mt-4 font-display text-6xl font-light text-sith-ink">
+            {t('exp.title')}
+            <span className="text-sith-crimson">.</span>
+          </h2>
+          <p className="mt-4 text-sm text-sith-muted">{t('exp.sub')}</p>
+          <div className="mt-12 space-y-6">
+            {chapters.map((exp, i) => (
+              <article key={`${exp.company}-${exp.period}`} className="panel relative p-6">
+                <MissionCard exp={exp} i={i} total={n} t={t} />
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
-  const total = chapters.length;
+  const exp = active >= 0 && active < n && locked ? chapters[active] : null;
+  const intro = active < 0;
+  const outro = active >= n;
 
   return (
-    <section ref={rootRef} id="campanhas" className="relative bg-sith-void">
-      <div className="pointer-events-none absolute inset-x-0 top-0 hairline" />
-
-      {/* Caça: fica grudado na tela enquanto a história rola por cima */}
-      <div className="pointer-events-none sticky top-0 z-0 h-screen overflow-hidden">
-        <div aria-hidden className="absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_55%,rgb(var(--c-crimson)/0.10),transparent_70%)]" />
-        <div className="absolute inset-0 opacity-70 lg:opacity-100">
-          <Suspense fallback={null}>
-            <JourneyScene accent={config.accent} model={config.fighter} state={state} active={active} compact={compact} />
-          </Suspense>
+    <section ref={rootRef} id="campanhas" className="relative bg-sith-void" style={{ height: `${(n + 2) * STEP + 100}vh` }}>
+      <div className="sticky top-0 h-screen overflow-hidden">
+        <div className="absolute inset-0">
+          {near && (
+            <Suspense fallback={null}>
+              <TrenchScene accent={config.accent} model={config.fighter} enemy={SIDES[attack ? 'sith' : 'rebel'].fighter} attack={attack} count={n} lines={lines} state={state} fade={fadeRef} flash={flashRef} compact={compact} active={inView} />
+            </Suspense>
+          )}
         </div>
-        {/* Contador da missão em foco */}
-        <p className="absolute bottom-6 left-5 font-mono text-[10px] uppercase tracking-[0.3em] text-sith-faint sm:left-8">
-          <span className="text-sith-crimson">{String(Math.min(Math.max(current + 1, 0), total)).padStart(2, '0')}</span> / {String(total).padStart(2, '0')} ·{' '}
-          {t('exp.eyebrow')}
-        </p>
-      </div>
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_70%_50%,transparent_40%,rgb(5_4_5/0.8)_100%)]" />
 
-      <div className="relative z-10 -mt-[100vh]">
+        {/* Cortes: escuro ao entrar na trincheira, branco na explosão (opacidade escrita pela cena) */}
+        <div ref={fadeRef} aria-hidden className="pointer-events-none absolute inset-0 bg-sith-void opacity-0" />
+        <div ref={flashRef} aria-hidden className="pointer-events-none absolute inset-0 bg-white opacity-0" />
+
         {/* Abertura */}
-        <div data-intro className="mx-auto flex min-h-screen max-w-7xl flex-col justify-end px-5 pb-24 sm:px-8 lg:justify-center lg:pb-0">
-          <div className="max-w-2xl">
-            <p data-intro-fade className="eyebrow !text-sith-crimson">
-              {t('exp.eyebrow')}
-            </p>
-            <h2 className="mt-4 font-display text-[16vw] font-light leading-[0.9] tracking-tight text-sith-ink sm:text-8xl lg:text-[9rem]">
-              <span data-intro-line className="block overflow-hidden pb-[0.12em]">
-                <span className="block">
-                  {t('exp.title')}
-                  <span className="text-sith-crimson text-glow-crimson">.</span>
-                </span>
-              </span>
+        <div
+          className={`pointer-events-none absolute inset-0 flex items-end px-5 pb-28 transition-all duration-700 sm:px-8 lg:items-center lg:px-[7vw] lg:pb-0 ${
+            intro ? 'opacity-100' : '-translate-y-6 opacity-0'
+          }`}
+        >
+          <div className="max-w-xl">
+            <p className="eyebrow !text-sith-crimson">{t('exp.eyebrow')}</p>
+            <h2 className="mt-4 font-display text-[18vw] font-light leading-[0.9] tracking-tight text-sith-ink sm:text-8xl lg:text-[8.5rem]">
+              {t('exp.title')}
+              <span className="text-sith-crimson text-glow-crimson">.</span>
             </h2>
-            <p data-intro-fade className="mt-6 max-w-md text-sm leading-relaxed text-sith-muted sm:text-base">
+            <p className="mt-5 max-w-md text-sm leading-relaxed text-sith-muted sm:text-base">
               {t('exp.sub')} {t('exp.hint')}
             </p>
-            <p data-intro-fade className="mt-8 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.3em] text-sith-faint">
-              {chapters[0]?.year} <span className="inline-block h-px w-16 bg-sith-crimson" /> {chapters[total - 1]?.year} ↓
+            <p className="mt-6 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.3em] text-sith-faint">
+              {chapters[0]?.year} <span className="inline-block h-px w-16 bg-sith-crimson" /> {chapters[n - 1]?.year} ↓
             </p>
           </div>
         </div>
 
-        {/* Capítulos */}
-        <div data-chapters className="relative mx-auto max-w-7xl px-5 sm:px-8">
-          {/* Linha da rota */}
-          <span aria-hidden className="absolute bottom-0 left-5 top-0 w-px bg-white/10 sm:left-8 lg:left-1/2">
-            <span ref={lineRef} className="absolute inset-0 origin-top bg-sith-crimson shadow-glow" style={{ transform: 'scaleY(0)' }} />
-          </span>
+        {/* Painel da missão, quando a nave chega */}
+        {exp && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-[76px] sm:px-8 sm:pb-24 lg:inset-y-0 lg:left-[5vw] lg:right-auto lg:flex lg:w-[min(36vw,520px)] lg:items-center lg:px-0 lg:pb-0">
+            <article key={active} className="panel-in panel pointer-events-auto relative max-h-[50vh] overflow-y-auto p-5 backdrop-blur-md sm:p-7 lg:max-h-[78vh]">
+              <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sith-crimson to-transparent" />
+              <MissionCard exp={exp} i={active} total={n} t={t} />
+            </article>
+          </div>
+        )}
 
-          {chapters.map((exp, i) => {
-            const left = i % 2 === 0;
-            const on = current === i;
-            return (
-              <article
-                key={`${exp.company}-${exp.period}`}
-                data-chapter
-                className={`relative flex min-h-[92vh] items-center py-16 pl-8 lg:pl-0 ${left ? 'lg:justify-start' : 'lg:justify-end'}`}
+        {/* Computador de mira, no alto: estado do alvo e distância até o duto */}
+        <div aria-hidden className={`pointer-events-none absolute left-1/2 top-24 -translate-x-1/2 text-center font-mono uppercase transition-opacity duration-300 ${intro || outro ? 'opacity-0' : 'opacity-100'}`}>
+          <p className={`whitespace-nowrap text-[10px] tracking-[0.4em] ${locked ? 'text-sith-crimson text-glow-crimson' : 'text-sith-ink/70'}`}>{attack ? (locked ? t('exp.inSight') : t('exp.approach')) : locked ? t('exp.secured', { n: String(active + 1).padStart(2, '0') }) : t('exp.chase')}</p>
+          <p className="mt-2 whitespace-nowrap text-[9px] tracking-[0.3em] text-sith-faint">
+            {attack ? (
+              <>
+                {t('exp.range')} <span ref={rangeRef} className="text-sith-ink">00000</span> m
+              </>
+            ) : (
+              <>
+                {t('exp.kills')}{' '}
+                <span className="text-sith-ink">
+                  {String(Math.max(0, active + (locked ? 1 : 0))).padStart(2, '0')} / {String(n).padStart(2, '0')}
+                </span>
+              </>
+            )}
+          </p>
+        </div>
+
+        {/* Encerramento: o texto é desenhado pelas partículas; aqui fica a versão acessível e o apoio */}
+        <div className={`pointer-events-none absolute inset-x-0 bottom-24 px-5 text-center transition-all delay-500 duration-700 sm:bottom-28 ${outro ? 'opacity-100' : 'translate-y-6 opacity-0 !delay-0'}`}>
+          <p className="sr-only">
+            {t('exp.nextA')} {t('exp.nextB')}
+          </p>
+          <p className="eyebrow !text-sith-crimson">{t(attack ? 'exp.outroEyebrow' : 'exp.outroEyebrowSith', { count: String(n) })}</p>
+          <p className="mx-auto mt-3 max-w-md text-sm text-sith-muted">{t('exp.outroSub')}</p>
+        </div>
+
+        {/* Navegação entre missões: setas, anos clicáveis e teclado (← →) */}
+        <nav aria-label={t('exp.map')} className='absolute inset-x-0 bottom-4 flex justify-center px-3 sm:bottom-6'>
+          <div className='flex items-center gap-1.5 border border-sith-line bg-sith-void/80 p-1.5 backdrop-blur-md sm:gap-2 sm:p-2'>
+            <button
+              type='button'
+              onClick={() => goTo(active - 1)}
+              disabled={active <= 0}
+              aria-label={t('exp.prevMission')}
+              className='flex h-9 w-9 items-center justify-center border border-sith-line text-sith-ink transition-colors hover:border-sith-crimson hover:text-sith-crimson disabled:opacity-30 sm:h-10 sm:w-10'
+            >
+              <ArrowLeft size={16} />
+            </button>
+            {chapters.map((c, i) => (
+              <button
+                key={`${c.company}-${c.period}`}
+                type='button'
+                onClick={() => goTo(i)}
+                aria-label={t('exp.jump', { company: c.company })}
+                aria-current={i === active ? 'step' : undefined}
+                title={`${c.year} · ${c.company}`}
+                className={`flex h-9 min-w-9 items-center justify-center border px-1.5 font-mono text-[10px] tracking-[0.08em] transition-all duration-300 sm:h-10 sm:min-w-12 sm:text-[11px] ${
+                  i === active
+                    ? 'border-sith-crimson bg-sith-crimson text-white shadow-glow'
+                    : i < active
+                      ? 'border-sith-crimson/60 text-sith-crimson hover:bg-sith-crimson/15'
+                      : 'border-sith-line text-sith-muted hover:border-sith-crimson hover:text-sith-ink'
+                }`}
               >
-                {/* Ano gigante ao fundo */}
-                <span
-                  data-year
-                  aria-hidden
-                  className={`pointer-events-none absolute top-1/2 -translate-y-1/2 select-none font-display text-[38vw] font-light leading-none text-sith-crimson/[0.07] lg:text-[22vw] ${
-                    left ? 'right-0 lg:right-[4%]' : 'left-4 lg:left-[4%]'
-                  }`}
-                >
-                  {exp.year}
-                </span>
-
-                {/* Nó na linha da rota */}
-                <span
-                  data-node
-                  aria-hidden
-                  className={`absolute left-0 top-1/2 flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border transition-colors duration-500 lg:left-1/2 ${
-                    on ? 'border-sith-crimson bg-sith-crimson shadow-glow' : 'border-sith-crimson/60 bg-sith-void'
-                  }`}
-                >
-                  <span className={`h-1.5 w-1.5 rounded-full ${on ? 'bg-white' : 'bg-sith-crimson'}`} />
-                </span>
-
-                <div data-card className={`panel relative w-full p-6 backdrop-blur-md sm:p-8 lg:w-[46%] ${left ? 'lg:mr-auto' : 'lg:ml-auto'}`}>
-                  <div
-                    aria-hidden
-                    className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent transition-all duration-700 ${on ? 'via-sith-crimson' : 'via-sith-crimson/0'}`}
-                  />
-                  <div data-in className="flex flex-wrap items-center justify-between gap-3 font-mono text-[9px] uppercase tracking-[0.3em]">
-                    <span className="text-sith-faint">{t('exp.mission', { n: String(i + 1).padStart(2, '0') })}</span>
-                    {exp.current && (
-                      <span className="flex items-center gap-1.5 text-sith-crimson">
-                        <span className="blink-dot inline-block h-1.5 w-1.5 rounded-full bg-sith-crimson" />
-                        {t('exp.current')}
-                      </span>
-                    )}
-                  </div>
-
-                  <p data-in className="mt-4 font-display text-6xl font-light leading-none tracking-tight text-sith-crimson text-glow-crimson sm:text-7xl">
-                    {exp.year}
-                  </p>
-                  <h3 data-in className="mt-4 font-display text-3xl font-medium leading-tight text-sith-ink sm:text-4xl">
-                    {exp.company}
-                  </h3>
-                  <p data-in className="mt-1 font-mono text-[11px] uppercase tracking-[0.2em] text-sith-crimson/80">
-                    {exp.role}
-                  </p>
-
-                  <div data-in className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10px] uppercase tracking-[0.16em] text-sith-faint">
-                    <span>{exp.period}</span>
-                    <span className="flex items-center gap-1">
-                      <MapPin size={11} /> {exp.location}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Calendar size={11} /> {exp.duration}
-                    </span>
-                    <span>{exp.type}</span>
-                  </div>
-
-                  <p data-in className="mt-5 text-[13px] leading-relaxed text-sith-muted sm:text-sm">
-                    {exp.summary}
-                  </p>
-
-                  {exp.highlights && (
-                    <ul className="mt-3 space-y-1.5">
-                      {exp.highlights.map((h) => (
-                        <li key={h} data-in className="flex gap-2 text-[12px] leading-relaxed text-sith-muted sm:text-[13px]">
-                          <span className="mt-[7px] h-1 w-1 shrink-0 bg-sith-crimson" aria-hidden />
-                          <span>{h}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  <div className="mt-5 flex flex-wrap gap-1.5 border-t border-sith-line pt-4">
-                    {exp.technologies.map((tech) => (
-                      <span
-                        key={tech}
-                        data-tech
-                        className="border border-sith-line px-2 py-0.5 font-mono text-[10px] tracking-[0.1em] text-sith-muted transition-colors hover:border-sith-crimson/60 hover:text-sith-ink"
-                      >
-                        {tech}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-
-        {/* Fim da rota: próxima campanha em aberto */}
-        <div data-outro className="mx-auto flex min-h-[80vh] max-w-7xl flex-col items-center justify-end px-5 pb-28 text-center sm:px-8">
-          <div className="flex h-16 w-16 items-center justify-center border border-sith-crimson/60 font-display text-2xl text-sith-crimson shadow-glow-soft">+</div>
-          <p className="mt-5 font-mono text-[10px] uppercase tracking-[0.3em] text-sith-faint">{t('exp.next')}</p>
-          <p className="mt-2 font-display text-5xl font-light italic text-sith-ink sm:text-7xl">{t('exp.open')}</p>
-        </div>
+                <span className='sm:hidden'>{c.year.slice(2)}</span>
+                <span className='hidden sm:inline'>{c.year}</span>
+              </button>
+            ))}
+            <button
+              type='button'
+              onClick={() => goTo(active + 1)}
+              disabled={active >= n}
+              aria-label={t('exp.nextMission')}
+              className='flex h-9 w-9 items-center justify-center border border-sith-crimson bg-sith-crimson/15 text-sith-ink transition-colors hover:bg-sith-crimson hover:text-white disabled:opacity-30 sm:h-10 sm:w-10'
+            >
+              <ArrowRight size={16} />
+            </button>
+          </div>
+        </nav>
       </div>
     </section>
   );

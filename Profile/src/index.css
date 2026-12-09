@@ -722,3 +722,32 @@ a:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .holo-sweep, .holo-cone { animation: none; }
 }
+
+/* ── Campanhas · mapa da galáxia ─────────────────── */
+.panel-in { animation: panel-in 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes panel-in {
+  from { opacity: 0; transform: translateX(-28px); filter: blur(8px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+.panel-in [data-in] { animation: panel-item 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.panel-in [data-in]:nth-child(2) { animation-delay: 0.05s; }
+.panel-in [data-in]:nth-child(3) { animation-delay: 0.1s; }
+.panel-in [data-in]:nth-child(4) { animation-delay: 0.15s; }
+.panel-in [data-in]:nth-child(5) { animation-delay: 0.2s; }
+.panel-in [data-in]:nth-child(n+6) { animation-delay: 0.25s; }
+@keyframes panel-item {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-in, .panel-in [data-in] { animation: none; }
+}
+
+/* ── Campanhas · mira da Estrela da Morte ──────────── */
+.reticle-spin { animation: reticle-spin 6s linear infinite; }
+@keyframes reticle-spin { to { transform: rotate(360deg); } }
+.reticle-lock { animation: reticle-lock 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes reticle-lock {
+  from { transform: scale(3.2) rotate(90deg); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
