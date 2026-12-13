@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Menu, Volume2, VolumeX, X } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
+import { music } from '../lib/music';
 import { useHyperspace } from './Hyperspace';
 import LangSwitch from './LangSwitch';
 import { useSide } from '../context/SideContext';
@@ -30,6 +32,7 @@ export function SaberIcon({ className = '' }: { className?: string }) {
 export default function Navigation() {
   const { jump } = useHyperspace();
   const { config, switchSide, nameOf } = useSide();
+  const sound = useSyncExternalStore(music.subscribe, music.isOn, music.isOn);
   const { t } = useLang();
   const otherName = nameOf(config.id === 'sith' ? 'rebel' : 'sith');
   const [scrolled, setScrolled] = useState(false);
@@ -92,6 +95,9 @@ export default function Navigation() {
           </nav>
 
           <div className="flex items-center gap-3 md:gap-4">
+            <button type="button" onClick={() => music.toggle()} aria-label={t(sound ? 'nav.soundOff' : 'nav.soundOn')} title={t(sound ? 'nav.soundOff' : 'nav.soundOn')} aria-pressed={sound} className="p-1.5 text-sith-muted transition-colors hover:text-sith-ink">
+              {sound ? <Volume2 size={16} /> : <VolumeX size={16} />}
+            </button>
             <LangSwitch className="hidden md:inline-flex" />
             <button
               type="button"

@@ -24,6 +24,8 @@ const pt: Dict = {
   'nav.openMenu': 'Abrir menu',
   'nav.closeMenu': 'Fechar menu',
   'nav.language': 'Idioma',
+  'nav.soundOn': 'Ligar a música',
+  'nav.soundOff': 'Desligar a música',
 
   'loading.preparing': 'preparando o salto',
   'loading.before': 'antes de embarcar',
@@ -212,6 +214,8 @@ const en: Dict = {
   'nav.openMenu': 'Open menu',
   'nav.closeMenu': 'Close menu',
   'nav.language': 'Language',
+  'nav.soundOn': 'Turn music on',
+  'nav.soundOff': 'Turn music off',
 
   'loading.preparing': 'preparing the jump',
   'loading.before': 'before boarding',
@@ -400,6 +404,8 @@ const es: Dict = {
   'nav.openMenu': 'Abrir menú',
   'nav.closeMenu': 'Cerrar menú',
   'nav.language': 'Idioma',
+  'nav.soundOn': 'Activar la música',
+  'nav.soundOff': 'Apagar la música',
 
   'loading.preparing': 'preparando el salto',
   'loading.before': 'antes de embarcar',

@@ -9,6 +9,7 @@ import { consumeAutoSide, useSide } from '../context/SideContext';
 import { useLang } from '../i18n/LangContext';
 import { sideCopy } from '../i18n/sideCopy';
 import { SIDES, type SideId } from '../data/sides';
+import { music } from '../lib/music';
 
 interface Props {
   onComplete: () => void;
@@ -134,6 +135,7 @@ export default function LoadingScreen({ onComplete }: Props) {
       if (done.current) return;
       const cfg = SIDES[s];
       choose(s);
+      music.setSide(s);
       pickedRef.current = s;
       setPicked(s);
       // O sabre escolhido vai para o centro; o outro apaga.
