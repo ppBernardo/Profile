@@ -5,7 +5,7 @@ const NOISE =
 export default function Grain() {
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-[25] opacity-[0.055] mix-blend-overlay"
+      className="pointer-events-none fixed inset-0 z-[25] opacity-[0.035]"
       style={{ backgroundImage: NOISE, backgroundSize: '180px 180px' }}
       aria-hidden
     />

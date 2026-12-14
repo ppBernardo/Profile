@@ -300,7 +300,7 @@ export default function ExperienceSection() {
         {/* Painel da missão, quando a nave chega */}
         {card >= 0 && card < n && (
           <div className={`pointer-events-none absolute inset-x-0 bottom-0 transition-[opacity,transform] duration-500 ease-out ${exp ? 'opacity-100' : '-translate-x-4 opacity-0'} px-4 pb-[76px] sm:px-8 sm:pb-24 lg:inset-y-0 lg:left-[5vw] lg:right-auto lg:flex lg:w-[min(36vw,520px)] lg:items-center lg:px-0 lg:pb-0`}>
-            <article key={card} className={`panel-in panel relative ${exp ? 'pointer-events-auto' : ''} max-h-[54svh] overflow-hidden p-4 backdrop-blur-md sm:p-7 lg:max-h-[78vh] lg:overflow-y-auto`}>
+            <article key={card} className={`panel-in panel relative ${exp ? 'pointer-events-auto' : ''} max-h-[54svh] overflow-hidden bg-sith-void/90 p-4 sm:p-7 lg:max-h-[78vh] lg:overflow-y-auto`}>
               <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sith-crimson to-transparent" />
               <MissionCard exp={chapters[card]} i={card} total={n} t={t} />
             </article>
@@ -337,7 +337,7 @@ export default function ExperienceSection() {
 
         {/* Navegação entre missões: setas, anos clicáveis e teclado (← →) */}
         <nav aria-label={t('exp.map')} className='absolute inset-x-0 bottom-4 flex justify-center px-3 sm:bottom-6'>
-          <div className='flex items-center gap-1.5 border border-sith-line bg-sith-void/80 p-1.5 backdrop-blur-md sm:gap-2 sm:p-2'>
+          <div className='flex items-center gap-1.5 border border-sith-line bg-sith-void/95 p-1.5 sm:gap-2 sm:p-2'>
             <button
               type='button'
               onClick={() => goTo(active - 1)}

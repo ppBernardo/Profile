@@ -117,23 +117,23 @@ function TrenchTile({ accent, compact }: { accent: string; compact: boolean }) {
     <group>
       <mesh position={[0, -2.1, -LEN / 2]}>
         <boxGeometry args={[8.4, 0.2, LEN]} />
-        <meshStandardMaterial color="#26282d" roughness={0.75} metalness={0.35} />
+        <meshLambertMaterial color="#2c2e34" />
       </mesh>
       {[-1, 1].map((s) => (
         <group key={s}>
           <mesh position={[s * 4.2, 0.5, -LEN / 2]}>
             <boxGeometry args={[0.4, 5, LEN]} />
-            <meshStandardMaterial color="#2b2d33" roughness={0.75} metalness={0.35} />
+            <meshLambertMaterial color="#31333a" />
           </mesh>
           <mesh position={[s * 19.4, 2.9, -LEN / 2]}>
             <boxGeometry args={[30, 0.2, LEN]} />
-            <meshStandardMaterial color="#222429" roughness={0.8} metalness={0.3} />
+            <meshLambertMaterial color="#27292f" />
           </mesh>
         </group>
       ))}
       <instancedMesh ref={boxes} args={[undefined, undefined, COUNT]} frustumCulled={false}>
         <boxGeometry />
-        <meshStandardMaterial color="#8d9096" roughness={0.7} metalness={0.4} />
+        <meshLambertMaterial color="#9a9da4" />
       </instancedMesh>
       <instancedMesh ref={strips} args={[undefined, undefined, STRIPS]} frustumCulled={false}>
         <boxGeometry />
@@ -930,14 +930,14 @@ interface Props {
 export default function TrenchScene({ accent, model, enemy, attack, count, lines, state, fade, flash, compact, active }: Props) {
   const flight = useRef<Flight>({ u: 0, travel: 0, speed: 0, lift: 0, p: -1, px: 0, py: 0 });
   // Resolução adaptativa: começa nítida e baixa sozinha se o aparelho não segurar a taxa de quadros.
-  const top = compact ? 1.25 : 1.5;
+  const top = compact ? 1.1 : 1.25;
   const [dpr, setDpr] = useState(top);
   return (
     <Canvas
       frameloop={active ? 'always' : 'never'}
       dpr={dpr}
       camera={{ position: [0, 0.3, 0], fov: 56, near: 0.1, far: 320 }}
-      gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+      gl={{ antialias: !compact, alpha: true, powerPreference: 'high-performance' }}
       aria-hidden
     >
       <PerformanceMonitor onDecline={() => setDpr((v) => Math.max(0.75, v - 0.25))} onIncline={() => setDpr((v) => Math.min(top, v + 0.25))} flipflops={3} onFallback={() => setDpr(1)} />

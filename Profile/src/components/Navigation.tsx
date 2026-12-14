@@ -62,7 +62,7 @@ export default function Navigation() {
     <>
       <header
         className={`fixed inset-x-0 top-0 z-40 transition-[background-color,border-color,backdrop-filter] duration-500 ${
-          scrolled ? 'border-b border-sith-line bg-sith-void/70 backdrop-blur-md' : 'border-b border-transparent'
+          scrolled ? 'border-b border-sith-line bg-sith-void/90' : 'border-b border-transparent'
         }`}
       >
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
@@ -124,7 +124,7 @@ export default function Navigation() {
       </header>
 
       <div
-        className={`fixed inset-0 z-30 flex flex-col items-center justify-center gap-7 bg-sith-void/95 backdrop-blur-lg transition-opacity duration-300 md:hidden ${
+        className={`fixed inset-0 z-30 flex flex-col items-center justify-center gap-7 bg-sith-void/[0.97] transition-opacity duration-300 md:hidden ${
           open ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
         aria-hidden={!open}
